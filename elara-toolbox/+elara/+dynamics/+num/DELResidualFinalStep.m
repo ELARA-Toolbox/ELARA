@@ -1,7 +1,7 @@
 function [res_N, eta_N0] = DELResidualFinalStep(system, h, g_grav, q_N0, q_N, u_N, qDotEnd, a)
     %% Compute Residual for the final step N-1 -> N
     arguments
-        system  (1,1) elara.abstract.SystemNum
+        system  (1,1) elara.SystemNum
 
 		% Time step
         h       (1,1) double
