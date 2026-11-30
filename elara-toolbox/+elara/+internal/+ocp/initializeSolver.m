@@ -23,8 +23,9 @@ function [NLPSolver, constrDef] = initializeSolver(OCP, opts)
     nDoF = OCP.systemSym.nDoF;
 
     % Check end time and time step and display warning if the time step is
-    % not an even divisor of the end time (important for simulation studies)
-    if rem(OCP.tEnd, OCP.h*OCP.nSteps)
+    % not an even divisor of the end time (important for simulation studies).
+    % Allow roundoff when reconstructing the endpoint from decimal steps.
+    if abs(OCP.h*OCP.nSteps - OCP.tEnd) > 8*eps(OCP.tEnd)
         warning('elara:InexactTimeGrid', ...
             "OCP time step (h=%.3e) is not an even divisor of the end time (%.3f)!", OCP.h, OCP.tEnd);
     end
