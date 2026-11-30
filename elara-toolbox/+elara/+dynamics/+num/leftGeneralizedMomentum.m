@@ -1,4 +1,4 @@
-function p_k = leftGeneralizedMomentum(system, h, g_grav, q_k, q_k1, g_k, eta_k, u_k, a)
+function p_k = leftGeneralizedMomentum(system, h, g_grav, q_k, q_k1, g_k, eta_k, u_k, a, f_frame_k_b_ext, f_frame_k_s_ext)
     %% Compute the (forced) "Left" Generalized Momentum p_k
     % based on the forced discrete Legendre transform F- L_d (q_k, q_k1)
     arguments
@@ -20,14 +20,19 @@ function p_k = leftGeneralizedMomentum(system, h, g_grav, q_k, q_k1, g_k, eta_k,
 
         % Weighting factor in the generalized trapezoidal rule
         a       (1,1) double
+
+        % Applied external wrenches in body-fixed and spatial coordinates
+        f_frame_k_b_ext (6,:) double = zeros(6, system.nFrames);
+        f_frame_k_s_ext (6,:) double = zeros(6, system.nFrames);
     end
 
     g_rel_k = system.computeJointTransformations(q_k);
     J_k = system.computeGeomJacobianFast(q_k, g_rel_k);
 
     % Frame forces
-    f_frame_k_s = zeros(6, system.nFrames);    
-    f_frame_k_b = h*(1-a)*elara.dynamics.num.bodyFixedFrameForces(g_k, f_frame_k_s, system, g_grav);
+    f_frame_k_b = h*(1-a) * ( ...
+        - f_frame_k_b_ext ...
+        + elara.dynamics.num.bodyFixedFrameForces(g_k, f_frame_k_s_ext, system, g_grav));
 
     % Generalized Forces (stresses, actuation and dissipation)
     f_gen_k = ...
