@@ -201,6 +201,16 @@ problem = problem.initSolver( ...
 
 `solver` is the name of an NLP solver plugin available in the installed CasADi build. `nlpOptions` is passed directly to that plugin, so the available options depend on the selected solver. `showDebugPlots` displays the constraint-Jacobian sparsity pattern. `useCasadiStepFunctions` can reduce repeated graph construction for the variational dynamics; the best choice depends on the problem.
 
+For ODE discretizations, the `ODELinearSolver` name-value option selects the CasADi linear solver used to solve the mass-matrix system. It defaults to `"symbolicqr"` to support SX graph expansion, which is enabled by default. Other solvers may require `nlpOptions.expand = false`, for example:
+
+```matlab
+problem.discretization = elara.ocp.DiscretizationRK("RK4");
+problem.nlpOptions.expand = false;
+problem = problem.initSolver("ODELinearSolver", "qr");
+```
+
+The selected linear solver must be available in the installed CasADi build. `ODELinearSolver` is ignored for variational/DEL discretizations and is separate from the NLP solver's own linear-solver options.
+
 Ipopt is used by default. Other CasADi-supported solvers, such as `sqpmethod`, may be selected when available. After changing `solver` or `nlpOptions`, the NLP must be rebuilt with `problem = problem.initSolver`. Its graph and solver memory can be released beforehand with `problem = problem.clearSolver`.
 
 ## Constructing Initial Guesses and Solving

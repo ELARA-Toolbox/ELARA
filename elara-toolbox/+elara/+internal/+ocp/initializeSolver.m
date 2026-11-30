@@ -13,6 +13,9 @@ function [NLPSolver, constrDef] = initializeSolver(OCP, opts)
 
         % Draw debug plots (constraint Jacobian etc.)?
         opts.showDebugPlots (1,1) logical = false;
+
+        % CasADi linear solver for the ODE mass matrix; ignored for DEL.
+        opts.ODELinearSolver (1,1) string {mustBeNonzeroLengthText} = "symbolicqr";
     end
 
     %% Initial checks
@@ -137,7 +140,8 @@ function [NLPSolver, constrDef] = initializeSolver(OCP, opts)
         [c, lb_c, ub_c, g, c_dyn, c_WS] = elara.internal.ocp.constraintFunDEL(OCP, x_C, u_C, ...
             "useCasadiStepFunctions", opts.useCasadiStepFunctions);
     else
-        [c, lb_c, ub_c, g, c_dyn, c_WS] = elara.internal.ocp.constraintFunODE(OCP, x_C, u_C);
+        [c, lb_c, ub_c, g, c_dyn, c_WS] = elara.internal.ocp.constraintFunODE(OCP, x_C, u_C, ...
+            "ODELinearSolver", opts.ODELinearSolver);
     end
     g_F = g{end};
 

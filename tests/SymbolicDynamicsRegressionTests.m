@@ -81,6 +81,33 @@ for iSystem = 1:numel(definitions)
 end
 end
 
+function testODELinearSolverMatchesExpandedDynamicsAndJacobians(testCase)
+% Numeric QR on the MX graph must agree with the default expanded equations,
+% including derivatives used by the NLP solver.
+system = elara.SystemSym(makeFork(false));
+n = system.nDoF;
+m = system.nInputs;
+x = casadi.MX.sym('x', 2*n, 1);
+u = casadi.MX.sym('u', m, 1);
+defaultRHS = elara.dynamics.sym.firstOrderDerivative(x, u, system, 3.71);
+qrRHS = elara.dynamics.sym.firstOrderDerivative(x, u, system, 3.71, ...
+    "ODELinearSolver", "qr");
+defaultFun = casadi.Function('default_ode', {x, u}, ...
+    {defaultRHS, jacobian(defaultRHS, [x; u])}).expand();
+qrFun = casadi.Function('qr_ode', {x, u}, ...
+    {qrRHS, jacobian(qrRHS, [x; u])});
+for scale = [0.1, 0.5]
+    state = scale*sin((1:2*n).');
+    input = scale*cos((1:m).');
+    [expectedRHS, expectedJacobian] = defaultFun(state, input);
+    [actualRHS, actualJacobian] = qrFun(state, input);
+    verifyEqual(testCase, full(actualRHS), full(expectedRHS), ...
+        'AbsTol', 1e-10, 'RelTol', 1e-9);
+    verifyEqual(testCase, full(actualJacobian), full(expectedJacobian), ...
+        'AbsTol', 1e-10, 'RelTol', 1e-9);
+end
+end
+
 function testScalarGravityMatchesPendulumTorque(testCase)
 % A unit-mass, unit-length link rotating about +y has U=-g*sin(q)/2.
 system = elara.SystemNum(systemDef_planarNLinkPendulum("nLinks", 1));
@@ -168,6 +195,40 @@ for iMethod = 1:numel(discretizations)
     verifyEqual(testCase, states, zeros(size(states)), 'AbsTol', 1e-8);
     verifyEqual(testCase, inputs, zeros(size(inputs)), 'AbsTol', 1e-8);
 end
+end
+
+function testODELinearSolverInitializesAndSolvesWithoutExpansion(testCase)
+% Exercise option forwarding through the public OCP API for node and spline
+% controls, with derivatives evaluated by the NLP solver.
+discretizations = {elara.ocp.DiscretizationRK("RK2"), ...
+    elara.ocp.DiscretizationRK("RK4"), elara.ocp.DiscretizationImplicitMidpoint};
+for iMethod = 1:numel(discretizations)
+    for useSplines = [false, true]
+        problem = makeProblem;
+        problem.discretization = discretizations{iMethod};
+        problem.useSplineInputs = useSplines;
+        problem.nInputSplinePoints = 4;
+        problem.nlpOptions.expand = false;
+        problem = problem.initSolver("ODELinearSolver", "qr");
+        nInputValues = problem.nSteps+1;
+        if useSplines
+            nInputValues = problem.nInputSplinePoints;
+        end
+        [states, inputs, ~, ~, stats] = problem.solve( ...
+            zeros(2*problem.systemNum.nDoF, problem.nSteps+1), ...
+            zeros(problem.systemNum.nInputs, nInputValues));
+        verifyTrue(testCase, stats.success, stats.return_status);
+        verifyEqual(testCase, states, zeros(size(states)), 'AbsTol', 1e-8);
+        verifyEqual(testCase, inputs, zeros(size(inputs)), 'AbsTol', 1e-8);
+    end
+end
+end
+
+function testODELinearSolverIsIgnoredForDEL(testCase)
+% A non-existent ODE solver must not be loaded by the variational branch.
+problem = makeProblem;
+problem = problem.initSolver("ODELinearSolver", "unused_for_DEL");
+verifyNotEqual(testCase, problem.NLPSolver.name, "null");
 end
 
 function testShortOCPGridsReportSampleRequirements(testCase)

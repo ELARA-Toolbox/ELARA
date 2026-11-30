@@ -1,4 +1,4 @@
-function f_fo = firstOrderDerivative(x, u, system, g_grav)
+function f_fo = firstOrderDerivative(x, u, system, g_grav, opts)
     %% Compute the Right-Hand Side of the EOMs in first-order form (with inverted Mass Matrix)
     arguments (Input)
         % State vector x = [q; q_dot] (2*nDoF, 1)
@@ -11,6 +11,9 @@ function f_fo = firstOrderDerivative(x, u, system, g_grav)
 
         % Gravity constant (numeric or symbolic)
         g_grav  (1,1)
+
+        % CasADi linear solver for MX inputs. symbolicqr supports SX expansion.
+        opts.ODELinearSolver (1,1) string {mustBeNonzeroLengthText} = "symbolicqr";
     end
     arguments (Output)
         f_fo        (:,1)
@@ -27,9 +30,9 @@ function f_fo = firstOrderDerivative(x, u, system, g_grav)
     M = vertcat(M_rows{:});
 
     if isa(rhs, "casadi.MX")
-        % MX dynamics require symbolicqr for expansion to SX in NLP solvers,
+        % Default to symbolicqr for expansion to SX in NLP solvers.
         % See https://github.com/casadi/casadi/wiki/FAQ:-how-to-resolve-'eval_sx'-not-defined%3F
-        acceleration = solve(M, rhs(system.nDoF+1:end), 'symbolicqr');
+        acceleration = solve(M, rhs(system.nDoF+1:end), char(opts.ODELinearSolver));
     else
         % Numeric and SX inputs use their native matrix-division overloads.
         acceleration = M \ rhs(system.nDoF+1:end);

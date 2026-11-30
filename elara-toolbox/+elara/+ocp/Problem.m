@@ -191,10 +191,16 @@ classdef Problem
 
                 % Draw debug plots (constraint Jacobian etc.)?
                 opts.showDebugPlots (1,1) logical = false;
+
+                % CasADi linear solver for the ODE mass matrix; ignored for DEL.
+                % symbolicqr supports SX expansion. Other solvers may require
+                % obj.nlpOptions.expand = false.
+                opts.ODELinearSolver (1,1) string {mustBeNonzeroLengthText} = "symbolicqr";
             end
             [obj.NLPSolver, obj.constrDef] = elara.internal.ocp.initializeSolver(obj, ...
                 "showDebugPlots", opts.showDebugPlots, ...
-                "useCasadiStepFunctions", opts.useCasadiStepFunctions);
+                "useCasadiStepFunctions", opts.useCasadiStepFunctions, ...
+                "ODELinearSolver", opts.ODELinearSolver);
 
         end
         function [x_sol, u_sol, u_sol_z, sol, stats] = solve(obj, xInit, uInit, opts)
