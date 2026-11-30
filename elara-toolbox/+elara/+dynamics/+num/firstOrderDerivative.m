@@ -64,7 +64,7 @@ function f_fo = firstOrderDerivative(t, x, system, simPars) %#codegen
 
     % Get gravity and external spatial forces transformed to the body-fixed
     % frames
-    f_frame_b = -f_frame_b + elara.dynamics.num.bodyFixedFrameForces(g, f_frame_s, system, simPars);
+    f_frame_b = -f_frame_b + elara.dynamics.num.bodyFixedFrameForces(g, f_frame_s, system, simPars.g);
 
     % Compute sum of generalized forces
     for iFrm = 1:system.nFrames

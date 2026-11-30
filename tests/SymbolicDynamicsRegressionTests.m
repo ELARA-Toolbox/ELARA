@@ -26,7 +26,7 @@ end
 
 function testSymbolicODEHelpersMatchNumericEquations(testCase)
 % Compare independent numeric and symbolic mass-matrix/explicit equations.
-% The explicit symbolic input must work while simPars.uConst remains empty.
+% The symbolic helpers receive the input explicitly and gravity as a scalar.
 definitions = {systemDef_planarNLinkPendulum("nLinks", 1), ...
     systemDef_rigid_robot, makeFork(false), makeFork(true)};
 for iSystem = 1:numel(definitions)
@@ -37,6 +37,7 @@ for iSystem = 1:numel(definitions)
     x = 0.1*sin((1:2*n).');
     u = (1:m).'/m;
     parameters = elara.SimulationParameters;
+    parameters.g = 3.71;
     numericParameters = parameters;
     numericParameters.uConst = u;
     expectedMass = elara.dynamics.num.firstOrderMassMatrix(0, x, numericSystem);
@@ -62,9 +63,9 @@ for iSystem = 1:numel(definitions)
         end
         mass = elara.dynamics.sym.firstOrderMassMatrix(xArgument, symbolicSystem);
         rhs = elara.dynamics.sym.firstOrderRHS( ...
-            xArgument, symbolicSystem, parameters, uArgument);
+            xArgument, symbolicSystem, parameters.g, uArgument);
         derivative = elara.dynamics.sym.firstOrderDerivative( ...
-            xArgument, uArgument, symbolicSystem, parameters);
+            xArgument, uArgument, symbolicSystem, parameters.g);
         if type == "MX" || type == "SX"
             % Expansion is also required by OCP solvers using expand=true.
             evaluate = casadi.Function('ode_helpers', ...
@@ -76,6 +77,72 @@ for iSystem = 1:numel(definitions)
             'AbsTol', 1e-10, 'RelTol', 1e-9);
         verifyEqual(testCase, full(derivative), expectedDerivative, ...
             'AbsTol', 1e-9, 'RelTol', 1e-8);
+    end
+end
+end
+
+function testScalarGravityMatchesPendulumTorque(testCase)
+% A unit-mass, unit-length link rotating about +y has U=-g*sin(q)/2.
+system = elara.SystemNum(systemDef_planarNLinkPendulum("nLinks", 1));
+q = 0.4;
+h = 0.05;
+a = 0.3;
+[g, g_rel] = system.computeFwdKin(q);
+eta = zeros(6, system.nFrames);
+for gravity = [0, 3.71, 9.81]
+    torque = -gravity*cos(q)/2;
+    verifyEqual(testCase, elara.statics.num.residual(system, gravity, q, 0), ...
+        torque, 'AbsTol', 1e-12);
+    verifyEqual(testCase, elara.dynamics.num.DELResidual( ...
+        system, gravity, q, q, q, 0, h, a), -h*torque, 'AbsTol', 1e-12);
+    verifyEqual(testCase, elara.dynamics.num.DELResidualInitialStep_noKinematics( ...
+        system, h, gravity, q, q, g, g_rel, eta, 0, 0, a), ...
+        h*(1-a)*torque, 'AbsTol', 1e-12);
+    verifyEqual(testCase, elara.dynamics.num.DELResidualFinalStep( ...
+        system, h, gravity, q, q, 0, 0, a), -h*a*torque, 'AbsTol', 1e-12);
+    verifyEqual(testCase, elara.dynamics.num.leftGeneralizedMomentum( ...
+        system, h, gravity, q, q, g, eta, 0, a), ...
+        h*(1-a)*torque, 'AbsTol', 1e-12);
+    verifyEqual(testCase, elara.dynamics.num.rightGeneralizedMomentum( ...
+        system, h, gravity, q, q, g, eta, 0, a), ...
+        -h*a*torque, 'AbsTol', 1e-12);
+end
+end
+
+function testSymbolicGravityMatchesPendulumTorque(testCase)
+links = systemDef_planarNLinkPendulum("nLinks", 1);
+system = elara.SystemSym(links);
+numericSystem = elara.SystemNum(links);
+q = 0.4;
+h = 0.05;
+a = 0.3;
+mass = numericSystem.computeMassMatrix(q);
+for type = ["MX", "SX"]
+    if type == "MX"
+        qArgument = casadi.MX.sym('q');
+        gravityArgument = casadi.MX.sym('gravity');
+    else
+        qArgument = casadi.SX.sym('q');
+        gravityArgument = casadi.SX.sym('gravity');
+    end
+    residuals = {
+        elara.statics.sym.residual(system, gravityArgument, qArgument, 0)
+        elara.dynamics.sym.DELResidual( ...
+            system, gravityArgument, qArgument, qArgument, qArgument, 0, h, a)
+        elara.dynamics.sym.DELResidualInitialStep( ...
+            system, gravityArgument, qArgument, qArgument, 0, 0, h, a)
+        elara.dynamics.sym.DELResidualFinalStep( ...
+            system, gravityArgument, qArgument, qArgument, 0, 0, h, a)
+        elara.dynamics.sym.firstOrderRHS([qArgument; 0], system, gravityArgument, 0)
+        elara.dynamics.sym.firstOrderDerivative([qArgument; 0], 0, system, gravityArgument)
+        };
+    evaluate = casadi.Function('gravity_helpers', ...
+        {qArgument, gravityArgument}, {vertcat(residuals{:})}).expand();
+    for gravity = [0, 3.71, 9.81]
+        torque = -gravity*cos(q)/2;
+        expected = [torque; -h*torque; h*(1-a)*torque; -h*a*torque; ...
+            0; -torque; 0; -torque/mass];
+        verifyEqual(testCase, full(evaluate(q, gravity)), expected, 'AbsTol', 1e-12);
     end
 end
 end

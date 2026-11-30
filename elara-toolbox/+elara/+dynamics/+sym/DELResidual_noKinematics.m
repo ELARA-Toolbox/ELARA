@@ -1,4 +1,4 @@
-function DEL_res_k = DELResidual_noKinematics(system, simPars, ...
+function DEL_res_k = DELResidual_noKinematics(system, g_grav, ...
         q_k0, q_k, q_k1, g_k, g_rel_k, eta_k, eta_k0, ...
         u_k, f_frame_k_b_ext, f_frame_k_s_ext, h, a)
     %% Compute Residual of DEL Equation
@@ -6,7 +6,8 @@ function DEL_res_k = DELResidual_noKinematics(system, simPars, ...
         % Multibody system
         system  (1,1) elara.SystemSym
 
-        simPars (1,1) elara.SimulationParameters
+        % Gravity constant (numeric or symbolic)
+        g_grav  (1,1)
 
         % Generalized coordinates at steps k-1, k, and k+1 (nDoF, 1)
         q_k0    (:,1)
@@ -52,7 +53,7 @@ function DEL_res_k = DELResidual_noKinematics(system, simPars, ...
     % Get gravity and external spatial forces transformed to the body-fixed
     % frames
     f_frame_k_b = elara.dynamics.sym.bodyFixedFrameForces( ...
-        system, g_k, f_frame_k_s_ext, simPars.g);
+        system, g_k, f_frame_k_s_ext, g_grav);
 
 
     %% Evaluate DEL / Compute Residual

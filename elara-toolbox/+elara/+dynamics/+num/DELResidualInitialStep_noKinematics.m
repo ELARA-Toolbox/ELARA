@@ -1,4 +1,4 @@
-function res_0 = DELResidualInitialStep_noKinematics(system, h, simPars, q_0, q_1, g_0, g_rel_0, eta_0, u_0, qDot0, a)
+function res_0 = DELResidualInitialStep_noKinematics(system, h, g_grav, q_0, q_1, g_0, g_rel_0, eta_0, u_0, qDot0, a)
     %% Compute the Residual for the first step in DEL integration
     % i.e., step 0 -> 1,
     % according to the formula in [Obe08, p.50]
@@ -9,7 +9,8 @@ function res_0 = DELResidualInitialStep_noKinematics(system, h, simPars, q_0, q_
     arguments
         system  (1,1) elara.abstract.System
         h       (1,1)
-        simPars (1,1) elara.SimulationParameters
+        % Gravity constant
+        g_grav  (1,1) double
 
         % Generalized coordinates at step 0
         q_0     (:,1) double
@@ -38,7 +39,7 @@ function res_0 = DELResidualInitialStep_noKinematics(system, h, simPars, q_0, q_
     % Frame forces at first step
     f_frame_0_b_ext = zeros(6, system.nFrames);
     f_frame_0_s_ext = zeros(6, system.nFrames);
-    f_frame_0_b = (1-a)*elara.dynamics.num.bodyFixedFrameForces(g_0, f_frame_0_s_ext, system, simPars);
+    f_frame_0_b = (1-a)*elara.dynamics.num.bodyFixedFrameForces(g_0, f_frame_0_s_ext, system, g_grav);
 
     % Generalized Forces (stresses, actuation and dissipation)
     f_gen_0 = ...

@@ -1,12 +1,13 @@
 function DEL_res_k = DELResidualInitialStep_noKinematics( ...
-        system, simPars, q_0, q_1, g_0, g_rel_0, eta_0, u_0, qDot0, h, a)
+        system, g_grav, q_0, q_1, g_0, g_rel_0, eta_0, u_0, qDot0, h, a)
     %% Compute the Residual for the first step in DEL integration
     % Index convention: Same as in literature; i.e., starting at 0
     arguments
         % Multibody system
         system  (1,1) elara.SystemSym
 
-        simPars (1,1) elara.SimulationParameters
+        % Gravity constant (numeric or symbolic)
+        g_grav  (1,1)
 
         % Generalized coordinates at steps 0 and 1 (nDoF, 1)
         q_0     (:,1)
@@ -50,7 +51,7 @@ function DEL_res_k = DELResidualInitialStep_noKinematics( ...
     % Get gravity and external spatial forces transformed to the body-fixed
     % frames
     f_frame_0_b = elara.dynamics.sym.bodyFixedFrameForces( ...
-        system, g_0, f_frame_0_s_ext, simPars.g);
+        system, g_0, f_frame_0_s_ext, g_grav);
 
 
     %% Evaluate DEL / Compute Residual

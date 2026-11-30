@@ -1,4 +1,4 @@
-function f_fo = firstOrderRHS(x, system, simPars, u)
+function f_fo = firstOrderRHS(x, system, g_grav, u)
     %% Compute the first-order RHS for M(x)*x_dot = f(x,u)
     arguments (Input)
         % State vector x = [q; q_dot] (2*nDoF, 1)
@@ -6,7 +6,8 @@ function f_fo = firstOrderRHS(x, system, simPars, u)
 
         system      (1,1) elara.SystemSym
 
-        simPars     (1,1) elara.SimulationParameters
+        % Gravity constant (numeric or symbolic)
+        g_grav      (1,1)
 
         % Vector of input variables
         u           (:,1)
@@ -72,7 +73,7 @@ function f_fo = firstOrderRHS(x, system, simPars, u)
 
     % Get gravity and external spatial forces transformed to the body-fixed
     % frames
-    f_frame_b_C = elara.dynamics.sym.bodyFixedFrameForces(system, g, f_frame_s, simPars.g);
+    f_frame_b_C = elara.dynamics.sym.bodyFixedFrameForces(system, g, f_frame_s, g_grav);
 
     % Compute the acceleration-bias product J_dot*q_dot.
     JdotTerm = cell(system.nFrames,1);

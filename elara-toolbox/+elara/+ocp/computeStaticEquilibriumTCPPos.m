@@ -47,7 +47,7 @@ function [qOpt, uOpt] = computeStaticEquilibriumTCPPos(OCP, opts)
     u = opti.variable(systemSym.nInputs,1);
 
     % Statics/force balance constraint
-    [res_statics, g] = elara.statics.sym.residual(systemSym, simPars, q, u);
+    [res_statics, g] = elara.statics.sym.residual(systemSym, simPars.g, q, u);
     opti.subject_to( res_statics == 0 );
 
     % Workspace constraint

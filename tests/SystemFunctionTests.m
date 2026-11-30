@@ -195,11 +195,11 @@ for iSystem = 1:numel(systemDefinitions)
     q = rand(systemNum.nDoF, 1) * 2;
     u = rand(systemNum.nInputs, 1) * 20;
 
-    residualNum = elara.statics.num.residual(systemNum, parameters, q, u);
+    residualNum = elara.statics.num.residual(systemNum, parameters.g, q, u);
 
     qSym = casadi.MX.sym('q', systemNum.nDoF, 1);
     uSym = casadi.MX.sym('u', systemNum.nInputs, 1);
-    residualSym = elara.statics.sym.residual(systemSym, parameters, qSym, uSym);
+    residualSym = elara.statics.sym.residual(systemSym, parameters.g, qSym, uSym);
     residualFunction = casadi.Function( ...
         'static_residual', {qSym, uSym}, {residualSym});
     residualSymNum = full(residualFunction(q, u));
@@ -255,11 +255,11 @@ for iSystem = 1:numel(systemDefinitions)
     u_k = rand(systemNum.nInputs, 1) * 20;
 
     residualNum = elara.dynamics.num.DELResidual( ...
-        systemNum, parameters, q_k0, q_k, q_k1, u_k, h, a);
+        systemNum, parameters.g, q_k0, q_k, q_k1, u_k, h, a);
 
     % Direct evaluation through the symbolic system
     residualSymDirect = full(elara.dynamics.sym.DELResidual( ...
-        systemSym, parameters, q_k0, q_k, q_k1, u_k, h, a));
+        systemSym, parameters.g, q_k0, q_k, q_k1, u_k, h, a));
     errorDELDirect = max(abs(residualNum(:) - residualSymDirect(:)));
     assert(errorDELDirect <= tolDEL, sprintf( ...
         "%s: Direct DEL residual error %.3e exceeds tolerance %.3e.", ...
@@ -272,7 +272,7 @@ for iSystem = 1:numel(systemDefinitions)
     uSym_k = casadi.MX.sym('u_k', systemNum.nInputs, 1);
 
     residualSym = elara.dynamics.sym.DELResidual( ...
-        systemSym, parameters, qSym_k0, qSym_k, qSym_k1, uSym_k, h, a);
+        systemSym, parameters.g, qSym_k0, qSym_k, qSym_k1, uSym_k, h, a);
     residualFunction = casadi.Function('DEL_residual', ...
         {qSym_k0, qSym_k, qSym_k1, uSym_k}, {residualSym});
     residualSymGraph = full(residualFunction(q_k0, q_k, q_k1, u_k));
@@ -322,7 +322,7 @@ for iSystem = 1:numel(systemDefinitions)
     firstStepResidualNum = elara.dynamics.num.DELResidualInitialStep( ...
         systemNum, h, parameters, q_0, q_1, u_0, a);
     firstStepResidualSym = full(elara.dynamics.sym.DELResidualInitialStep( ...
-        systemSym, parameters, q_0, q_1, u_0, parameters.qDot0, h, a));
+        systemSym, parameters.g, q_0, q_1, u_0, parameters.qDot0, h, a));
 
     errorFirstStep = max(abs( ...
         firstStepResidualNum(:) - firstStepResidualSym(:)));
@@ -331,9 +331,9 @@ for iSystem = 1:numel(systemDefinitions)
         systemNames(iSystem), errorFirstStep, tolBoundaryDEL));
 
     lastStepResidualNum = elara.dynamics.num.DELResidualFinalStep( ...
-        systemNum, h, parameters, q_0, q_1, u_0, qDotEnd, a);
+        systemNum, h, parameters.g, q_0, q_1, u_0, qDotEnd, a);
     lastStepResidualSym = full(elara.dynamics.sym.DELResidualFinalStep( ...
-        systemSym, parameters, q_0, q_1, u_0, qDotEnd, h, a));
+        systemSym, parameters.g, q_0, q_1, u_0, qDotEnd, h, a));
 
     errorLastStep = max(abs( ...
         lastStepResidualNum(:) - lastStepResidualSym(:)));
@@ -359,7 +359,7 @@ for iSystem = 1:numel(systemDefinitions)
     rhsNum = elara.dynamics.num.firstOrderDerivative( ...
         0, x, systemNum, parameters);
     rhsSym = full(elara.dynamics.sym.firstOrderDerivative( ...
-        casadi.DM(x), u, systemSym, parameters));
+        casadi.DM(x), u, systemSym, parameters.g));
 
     errorContinuous = max(abs(rhsNum(:) - rhsSym(:)));
     scaleContinuous = max(norm(rhsNum, inf), norm(rhsSym, inf));

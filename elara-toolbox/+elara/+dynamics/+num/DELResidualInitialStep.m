@@ -27,5 +27,5 @@ function [res_0, eta_0] = DELResidualInitialStep(system, h, simPars, q_0, q_1, u
 
     % Evaluate DEL
     res_0 = elara.dynamics.num.DELResidualInitialStep_noKinematics(system, h, ...
-        simPars, q_0, q_1, g_0, g_rel_0, eta_0, u_0, simPars.qDot0, a);
+        simPars.g, q_0, q_1, g_0, g_rel_0, eta_0, u_0, simPars.qDot0, a);
 end

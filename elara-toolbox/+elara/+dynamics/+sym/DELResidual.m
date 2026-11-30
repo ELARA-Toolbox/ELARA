@@ -1,10 +1,11 @@
-function DEL_res_k = DELResidual(system, simPars, q_k0, q_k, q_k1, u_k, h, a)
+function DEL_res_k = DELResidual(system, g_grav, q_k0, q_k, q_k1, u_k, h, a)
     %% Compute Residual of DEL Equation
     arguments
         % Multibody system
         system  (1,1) elara.SystemSym
 
-        simPars (1,1) elara.SimulationParameters
+        % Gravity constant (numeric or symbolic)
+        g_grav  (1,1)
 
         % Generalized coordinates at steps k-1, k, and k+1 (nDoF, 1)
         q_k0    (:,1)
@@ -38,15 +39,13 @@ function DEL_res_k = DELResidual(system, simPars, q_k0, q_k, q_k1, u_k, h, a)
     eta_k  = system.computeDiscreteAbsoluteVelocitiesFast(g_rel_k,  g_rel_k1, h);
 
     %% External frame forces from the environment
-    % % NOTE: May be replaced with symbolic variables or similar.
-    %f_frame_k_b = simPars.externalWrench_b.getCurrentWrench(system.nFrames, t);
-    %f_frame_k_s = simPars.externalWrench_s.getCurrentWrench(system.nFrames, t);
+    % NOTE: May be replaced with symbolic variables or similar.
     f_frame_k_b_ext = zeros(6, system.nFrames);
     f_frame_k_s_ext = zeros(6, system.nFrames);
 
 
     %% Get Residual
-    DEL_res_k = elara.dynamics.sym.DELResidual_noKinematics(system, simPars, ...
+    DEL_res_k = elara.dynamics.sym.DELResidual_noKinematics(system, g_grav, ...
         q_k0, q_k, q_k1, g_k, g_rel_k, eta_k, eta_k0, ...
         u_k, f_frame_k_b_ext, f_frame_k_s_ext, h, a);
 end

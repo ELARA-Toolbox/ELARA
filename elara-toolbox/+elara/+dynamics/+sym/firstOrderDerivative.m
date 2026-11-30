@@ -1,4 +1,4 @@
-function f_fo = firstOrderDerivative(x, u, system, simPars)
+function f_fo = firstOrderDerivative(x, u, system, g_grav)
     %% Compute the Right-Hand Side of the EOMs in first-order form (with inverted Mass Matrix)
     arguments (Input)
         % State vector x = [q; q_dot] (2*nDoF, 1)
@@ -9,14 +9,15 @@ function f_fo = firstOrderDerivative(x, u, system, simPars)
 
         system  (1,1) elara.SystemSym
 
-        simPars (1,1) elara.SimulationParameters
+        % Gravity constant (numeric or symbolic)
+        g_grav  (1,1)
     end
     arguments (Output)
         f_fo        (:,1)
     end
 
     % Get right-hand side of the mass-matrix form of the equations
-    rhs = elara.dynamics.sym.firstOrderRHS(x, system, simPars, u);
+    rhs = elara.dynamics.sym.firstOrderRHS(x, system, g_grav, u);
 
     M_C = system.computeMassMatrix(x(1:system.nDoF));
     M_rows = cell(system.nFrames,1);

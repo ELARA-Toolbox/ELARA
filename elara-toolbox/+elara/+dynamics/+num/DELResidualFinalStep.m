@@ -1,17 +1,22 @@
-function [res_N, eta_N0] = DELResidualFinalStep(system, h, simPars, q_N0, q_N, u_N, qDotEnd, a)
+function [res_N, eta_N0] = DELResidualFinalStep(system, h, g_grav, q_N0, q_N, u_N, qDotEnd, a)
     %% Compute Residual for the final step N-1 -> N
     arguments
-        system  (1,1) elara.abstract.System
-        h       (1,1) 
-        simPars (1,1) elara.SimulationParameters
-        q_N0    (:,1) % Generalized coordinates at step N-1
-        q_N     (:,1) % Generalized coordinates at the final step N
-        u_N     (:,1) % Control input at the final step N
+        system  (1,1) elara.abstract.SystemNum
 
-        qDotEnd (:,1) % Final velocity
+		% Time step
+        h       (1,1) double
+
+        % Gravity constant
+        g_grav  (1,1) double
+
+        q_N0    (:,1) double % Generalized coordinates at step N-1
+        q_N     (:,1) double % Generalized coordinates at the final step N
+        u_N     (:,1) double % Control input at the final step N
+
+        qDotEnd (:,1) double % Final velocity
 
         % Weighting factor in the generalized trapezoidal rule
-        a       (1,1)
+        a       (1,1) double
     end
 
     % Forward kinematics for the final two steps (k = N-1, N)
@@ -29,7 +34,7 @@ function [res_N, eta_N0] = DELResidualFinalStep(system, h, simPars, q_N0, q_N, u
     f_frame_N_b_ext = zeros(6, system.nFrames);
     f_frame_N_s_ext = zeros(6, system.nFrames);
     f_frame_N_b = -a*f_frame_N_b_ext ...
-        + a*elara.dynamics.num.bodyFixedFrameForces(g_N, f_frame_N_s_ext, system, simPars);
+        + a*elara.dynamics.num.bodyFixedFrameForces(g_N, f_frame_N_s_ext, system, g_grav);
 
     % Generalized Forces (stresses, actuation and dissipation)
     f_gen_N = ...

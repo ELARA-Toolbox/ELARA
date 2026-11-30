@@ -95,7 +95,7 @@ function simResults = integrateVIBroyden(system, simPars, solverConfig) %#codege
     f_frame_0_b = simPars.externalWrench_b.getCurrentWrench(system.nFrames, 0);
     f_frame_0_s = simPars.externalWrench_s.getCurrentWrench(system.nFrames, 0);
     
-    f_frame_0_b = -h*(1-a)*f_frame_0_b + h*(1-a)*elara.dynamics.num.bodyFixedFrameForces(g_0, f_frame_0_s, system, simPars);
+    f_frame_0_b = -h*(1-a)*f_frame_0_b + h*(1-a)*elara.dynamics.num.bodyFixedFrameForces(g_0, f_frame_0_s, system, simPars.g);
 
     % Generalized Forces (stresses, actuation and initial momentum)
     f_gen_0 = h*(1-a)*system.cSys .* (q_k - system.qRef) ...
@@ -166,7 +166,7 @@ function simResults = integrateVIBroyden(system, simPars, solverConfig) %#codege
         % * Inertia term
         f_frame_k_b = ...
             - h*f_frame_k_b ...
-            + h*elara.dynamics.num.bodyFixedFrameForces(g_k, f_frame_k_s, system, simPars) ...
+            + h*elara.dynamics.num.bodyFixedFrameForces(g_k, f_frame_k_s, system, simPars.g) ...
             - computeInertiaTerm(system, eta_k0, h);
 
         % Compute Generalized Forces (stresses and actuation)

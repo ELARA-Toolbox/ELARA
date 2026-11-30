@@ -1,10 +1,11 @@
-function [res, g, g_rel] = residual(system, simPars, q, u)
+function [res, g, g_rel] = residual(system, g_grav, q, u)
     %% Compute the static-equilibrium residual
     arguments
         % Multibody system
         system   (1,1) elara.SystemSym
 
-        simPars (1,1) elara.SimulationParameters
+        % Gravity constant (numeric or symbolic)
+        g_grav  (1,1)
 
         % Generalized coordinates (nDoF, 1)
         q       (:,1)
@@ -37,7 +38,7 @@ function [res, g, g_rel] = residual(system, simPars, q, u)
 
     % Get gravity and external spatial forces transformed to the body-fixed
     % frames
-    f_frame_b_C = elara.dynamics.sym.bodyFixedFrameForces(system, g, f_frame_s, simPars.g);
+    f_frame_b_C = elara.dynamics.sym.bodyFixedFrameForces(system, g, f_frame_s, g_grav);
 
     % Compute sum of generalized forces
     resC = cell(system.nFrames, 1);
