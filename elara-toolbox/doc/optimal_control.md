@@ -226,6 +226,18 @@ For difficult point-to-point problems, `elara.ocp.computeInitialGuessInvDyn` con
 The helper can target `qF`, a final TCP position, or configured TCP waypoints. Its optional higher-resolution trajectory generation and forward-simulation settings are illustrated in the examples and described in the source comments.
 Trajectories are evaluated on the requested grid, so pre- and post-actuation durations need not align with its nodes. A custom inverse-dynamics step `h` must divide the discretized OCP horizon.
 
+The forward-simulation options `doForwardSim` and `useForwardSim` both default to `false` and replace `doIDForwardSim`:
+
+| `doForwardSim` | `useForwardSim` | Forward simulation | Returned coordinate and velocity guess |
+|---|---|---|---|
+| `false` | `false` | Skipped | Generated reference |
+| `true` | `false` | Performed | Generated reference |
+| `false` or `true` | `true` | Performed | Simulated trajectory |
+
+The helper always returns an `elara.Simulation` object on successful calls. Without a forward simulation, its results are populated with `SimulationResults.fromStateTrajectory` on the inverse-dynamics grid; `simulationStatus` remains `0` (not simulated), and solver diagnostics are empty. When a simulation runs, the object retains its simulation results even if the reference is used as the guess. Both simulated modes use second-order dissipation, matching DEL inverse dynamics. Controls always come from inverse dynamics, and returned guesses use the OCP grid.
+
+A failed simulation (status `0`) issues `elara:IntegrationFailed`; if `useForwardSim` is `true`, it also raises `elara:InitialGuessForwardSimulationFailed` instead of returning a partial guess. Status `1` is success. Status `2` issues `elara:InitialGuessForwardSimulationRelaxedTolerance` in either simulated mode. For a simulated velocity guess, the undefined final VI velocity is filled with the last interval's velocity before interpolation; the raw simulation results retain their final `NaN`.
+
 The static configuration search has its own objective weights, independent of the trajectory's running and final costs. Set `staticCostWeights` to a three-element vector ordered as `[controls; coordinates; TCP position error]`. The default is `[1; 1e5; 1e8]`. For example:
 
 ```matlab

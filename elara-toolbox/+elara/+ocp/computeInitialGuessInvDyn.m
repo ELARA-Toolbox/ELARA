@@ -10,7 +10,14 @@ function [q_init, q_dot_init, u_init, MBSim, qF, uF] = computeInitialGuessInvDyn
     arguments
         OCP                     (1,1) elara.ocp.Problem
 
-        opts.doIDForwardSim     (1,1) logical = false;
+        % Run a forward simulation with the generated initial guess input 
+        % trajectory and retain its results in MBSim.
+        % Otherwise, MBSim contains the generated reference trajectory.
+        opts.doForwardSim       (1,1) logical = false;
+
+        % Return simulated coordinates and velocities as the initial guess.
+        % Implies doForwardSim; controls always come from inverse dynamics.
+        opts.useForwardSim      (1,1) logical = false;
 
         % Sample time used for trajectory generation, inverse dynamics,
         % and the optional forward simulation. It must divide the discretized
@@ -209,22 +216,35 @@ function [q_init, q_dot_init, u_init, MBSim, qF, uF] = computeInitialGuessInvDyn
     MBSim.integrator.JacobianIterationThreshold = 2;
     MBSim.integrator.tolerance = 1e-8;
 
-    if opts.doIDForwardSim
-        MBSim.integrator.useFirstOrderDissipation = false;
+    % Match DEL inverse dynamics, independently of which guess is returned.
+    MBSim.integrator.useFirstOrderDissipation = false;
+
+    if opts.doForwardSim || opts.useForwardSim
+        MBSim = MBSim.simulateSystem;
+
+        % VIBroyden already warns for status 0 and retains partial results.
+        % A failed trajectory cannot be used as a full-horizon initial guess.
+        if MBSim.results.simulationStatus == 0 && opts.useForwardSim
+            error('elara:InitialGuessForwardSimulationFailed', ...
+                'Forward simulation failed. Cannot use its trajectory as the initial guess.');
+        elseif MBSim.results.simulationStatus == 2
+            warning('elara:InitialGuessForwardSimulationRelaxedTolerance', ...
+                'Forward simulation completed using relaxed solver tolerance (status 2).');
+        end
     else
-        % Use full 2nd-order dissipation (a = 1/2) only for rigid systems and
-        % simplified dissipation (rectangle rule, a = 0) for flexible systems for
-        % higher stability
-        MBSim.integrator.useFirstOrderDissipation = ~all(systemNum.frames.jointType == 1);
+        MBSim.results = elara.SimulationResults.fromStateTrajectory( ...
+            systemNum, tout_ID, q_init, q_dot_init);
     end
 
-    % Start integration
-    MBSim = MBSim.simulateSystem;
-
-    if opts.doIDForwardSim
+    if opts.useForwardSim
         q_init_HF     = MBSim.results.q;
         q_dot_init_HF = MBSim.results.q_dot;
         tout_HF       = MBSim.results.tout;
+
+        % VI velocities describe outgoing intervals; the final one is NaN.
+        % Extend the last interval velocity for the guess only, leaving the
+        % raw simulation results unchanged. This also supports a single step.
+        q_dot_init_HF(:,end) = q_dot_init_HF(:,end-1);
     else
         q_init_HF     = q_init;
         q_dot_init_HF = q_dot_init;
@@ -235,7 +255,7 @@ function [q_init, q_dot_init, u_init, MBSim, qF, uF] = computeInitialGuessInvDyn
 
     if OCP.h ~= h_ID
         u_init     = interp1(tout_ID, uInit_ID.', OCP.tout, 'pchip').';
-        if opts.doIDForwardSim
+        if opts.useForwardSim
             q_init     = interp1(tout_HF, q_init_HF.', OCP.tout, 'pchip').';
             q_dot_init = interp1(tout_HF, q_dot_init_HF.', OCP.tout, 'pchip').';
         else
