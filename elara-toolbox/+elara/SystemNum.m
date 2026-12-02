@@ -701,14 +701,18 @@ classdef SystemNum < elara.abstract.System
                     xi_c = elara.SE3.cayInv( ...
                         g_cm_i1 \ g_rel(:,:,iFrame) * g_cm_i2) / l;
 
+                    % Express the tangent in endpoint backbone frames
+                    vB_i1 = g_cm_i1(1:3,1:3) * xi_c(4:6);
+                    vB_i2 = g_cm_i2(1:3,1:3) * xi_c(4:6);
+
                     % Compute matrix entry
                     b_i = system.frames.Ba(iFrame).' * [
-                        1/2 * elara.SO3.skew( ...
-                        g_cm_i1(1:3,4) + g_cm_i2(1:3,4)) * xi_c(4:6);
-                        xi_c(4:6)
+                        elara.SO3.skew(g_cm_i1(1:3,4)) * vB_i1 ...
+                        + elara.SO3.skew(g_cm_i2(1:3,4)) * vB_i2;
+                        vB_i1 + vB_i2
                         ];
                     BLink(nPreviousDofs + (1:nFrameDofs),iTendon) = ...
-                        -l / norm(xi_c(4:6)) * b_i;
+                        -l / (2 * norm(xi_c(4:6))) * b_i;
                 end
 
                 nPreviousDofs = nPreviousDofs + nFrameDofs;

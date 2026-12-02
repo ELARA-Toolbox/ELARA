@@ -765,12 +765,16 @@ classdef SystemSym < elara.abstract.System
                     [~,v_c] = f.SE3.cayInv(g_rel_c.R,g_rel_c.x);
                     v_c = v_c / l;
 
+                    % Express the tangent in each endpoint's backbone frame.
+                    vB_i1 = g_cm_i1.R * v_c;
+                    vB_i2 = g_cm_i2.R * v_c;
+
                     % Compute matrix entry
                     BLink{iBeamFrame,iTendon} = ...
-                        -l / norm(v_c) * system.frames.Ba(iFrame).' * [
-                        1/2 * elara.SO3.skew( ...
-                        g_cm_i1.x + g_cm_i2.x) * v_c;
-                        v_c
+                        -l / (2 * norm(v_c)) * system.frames.Ba(iFrame).' * [
+                        elara.SO3.skew(g_cm_i1.x) * vB_i1 ...
+                        + elara.SO3.skew(g_cm_i2.x) * vB_i2;
+                        vB_i1 + vB_i2
                         ];
                 end
             end
