@@ -1,4 +1,6 @@
-function [res_N, eta_N0] = DELResidualFinalStep(system, h, g_grav, q_N0, q_N, u_N, qDotEnd, a)
+function [res_N, eta_N0] = DELResidualFinalStep( ...
+        system, h, g_grav, q_N0, q_N, u_N, qDotEnd, a, ...
+        f_frame_N_b_ext, f_frame_N_s_ext)
     %% Compute Residual for the final step N-1 -> N
     arguments
         system  (1,1) elara.SystemNum
@@ -17,6 +19,10 @@ function [res_N, eta_N0] = DELResidualFinalStep(system, h, g_grav, q_N0, q_N, u_
 
         % Weighting factor in the generalized trapezoidal rule
         a       (1,1) double
+
+        % Optional external wrenches at the final step
+        f_frame_N_b_ext (6,:) double = zeros(6, system.nFrames);
+        f_frame_N_s_ext (6,:) double = zeros(6, system.nFrames);
     end
 
     % Forward kinematics for the final two steps (k = N-1, N)
@@ -31,8 +37,6 @@ function [res_N, eta_N0] = DELResidualFinalStep(system, h, g_grav, q_N0, q_N, u_
     eta_N0 = system.computeDiscreteAbsoluteVelocitiesFast(g_rel_N0,  g_rel_N, h);
 
     % Frame forces at last step
-    f_frame_N_b_ext = zeros(6, system.nFrames);
-    f_frame_N_s_ext = zeros(6, system.nFrames);
     f_frame_N_b = -a*f_frame_N_b_ext ...
         + a*elara.dynamics.num.bodyFixedFrameForces(g_N, f_frame_N_s_ext, system, g_grav);
 

@@ -36,6 +36,12 @@ testInvDynSystem( ...
     systemDef_continuum_manipulator(), tEnd, h, -1, 1, ...
     "makePlots", MAKE_PLOTS);
 
+%% ODE with time-varying external frame wrenches
+testInvDynExternalWrenches("ODE");
+
+%% DEL with time-varying external frame wrenches
+testInvDynExternalWrenches("DEL");
+
 %%% Local Function
 function testInvDynSystem(links,tEnd,h, lbu, ubu, opts)
     arguments
@@ -129,7 +135,7 @@ function testInvDynSystem(links,tEnd,h, lbu, ubu, opts)
 
     % Compute input trajectory via inverse dynamics
     [u_ODE, solInfo_ODE] = elara.dynamics.num.inverseDynamicsODE( ...
-        sim.system, sim.parameters, q, qd, qdd, lbuVec, ubuVec);
+        sim.system, sim.parameters, q, qd, qdd, tout, lbuVec, ubuVec);
 
     % Compute ODE residuals
     res_ODE = nan(sim.system.nDoF, nSteps+1);
@@ -199,5 +205,54 @@ function testInvDynSystem(links,tEnd,h, lbu, ubu, opts)
             "DEL residuals not within tolerances.")
         assert(norm(res_ODE) < 1e-12, ...
             "ODE residuals not within tolerances.")
+    end
+end
+
+function testInvDynExternalWrenches(method)
+    % A static unit-length pendulum provides an independent torque balance.
+    % Check body-fixed and spatial loads separately and together, including
+    % a single DEL interval, which has no intermediate steps.
+    system = elara.SystemNum(systemDef_planarNLinkPendulum("nLinks", 1));
+    angle = 0.4;
+    wrench_b = [0; 0.7; 0; 0; 0; -0.4];
+    wrench_s = [0; -0.4; 0; 1.2; 0; -0.6];
+    torque_b = wrench_b(2) - wrench_b(6)/2;
+    torque_s = wrench_s(2) ...
+        - (sin(angle)*wrench_s(4) + cos(angle)*wrench_s(6))/2;
+
+    for loads = [true, false, true; false, true, true]
+        parameters = elara.SimulationParameters;
+        if loads(1)
+            parameters.externalWrench_b = parameters.externalWrench_b.addWrench( ...
+                -0.3, 2, 2, wrench_b);
+        end
+        if loads(2)
+            parameters.externalWrench_s = parameters.externalWrench_s.addWrench( ...
+                -0.2, 2.3, 3, wrench_s);
+        end
+
+        for nSteps = [1, 3]
+            h = 0.2;
+            tout = (0:nSteps)*h;
+            if method == "ODE"
+                % Nonzero, nonuniform times must be passed through unchanged.
+                tout = 0.3 + (0:nSteps).^2/10;
+            end
+            q = angle*ones(size(tout));
+            qd = zeros(size(tout));
+            expected = -parameters.g*cos(angle)/2 ...
+                - loads(1)*(tout+0.3)/(2+0.3)*torque_b ...
+                - loads(2)*(2.3-tout)/(2.3+0.2)*torque_s;
+
+            if method == "ODE"
+                u = elara.dynamics.num.inverseDynamicsODE( ...
+                    system, parameters, q, qd, qd, tout.', -inf, inf);
+            else
+                u = elara.dynamics.num.inverseDynamicsDEL( ...
+                    system, parameters, q, qd, h, -inf, inf);
+            end
+            assert(max(abs(u-expected)) < 1e-12, ...
+                "%s inverse dynamics must balance external wrenches at every sample.", method);
+        end
     end
 end

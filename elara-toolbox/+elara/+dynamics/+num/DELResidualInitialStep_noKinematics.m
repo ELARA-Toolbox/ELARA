@@ -1,4 +1,6 @@
-function res_0 = DELResidualInitialStep_noKinematics(system, h, g_grav, q_0, q_1, g_0, g_rel_0, eta_0, u_0, qDot0, a)
+function res_0 = DELResidualInitialStep_noKinematics( ...
+        system, h, g_grav, q_0, q_1, g_0, g_rel_0, eta_0, u_0, qDot0, a, ...
+        f_frame_0_b_ext, f_frame_0_s_ext)
     %% Compute the Residual for the first step in DEL integration
     % i.e., step 0 -> 1,
     % according to the formula in [Obe08, p.50]
@@ -30,6 +32,10 @@ function res_0 = DELResidualInitialStep_noKinematics(system, h, g_grav, q_0, q_1
 
         % Weighting factor in the generalized trapezoidal rule
         a       (1,1) double
+
+        % Optional external wrenches at step 0
+        f_frame_0_b_ext (6,:) double = zeros(6, system.nFrames);
+        f_frame_0_s_ext (6,:) double = zeros(6, system.nFrames);
     end
 
     % Initial (continuous-time) momentum
@@ -37,8 +43,6 @@ function res_0 = DELResidualInitialStep_noKinematics(system, h, g_grav, q_0, q_1
     p_0 = system.computeMassMatrixFast(J_0) * qDot0;
 
     % Frame forces at first step
-    f_frame_0_b_ext = zeros(6, system.nFrames);
-    f_frame_0_s_ext = zeros(6, system.nFrames);
     f_frame_0_b = (1-a)*elara.dynamics.num.bodyFixedFrameForces(g_0, f_frame_0_s_ext, system, g_grav);
 
     % Generalized Forces (stresses, actuation and dissipation)

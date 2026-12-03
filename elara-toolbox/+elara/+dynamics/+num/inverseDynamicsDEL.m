@@ -44,12 +44,17 @@ function [u, solInfo] = inverseDynamicsDEL(system, simPars, q, qd, h, lbu, ubu)
     % Gen. trapezoidal rule coefficient
     a = 1/2;
 
+    % External frame forces from the environment
+    f_frame_0_b_ext = simPars.externalWrench_b.getCurrentWrench(system.nFrames, tout(1));
+    f_frame_0_s_ext = simPars.externalWrench_s.getCurrentWrench(system.nFrames, tout(1));
+
     % DEL residual
     [g_k1, g_rel_k1] = system.computeFwdKin(q(:,2));
     eta_k = system.computeDiscreteAbsoluteVelocitiesFast(g_rel_k, g_rel_k1, h);
     res_0 = elara.dynamics.num.DELResidualInitialStep_noKinematics( ...
         system, h, simPars.g, ...
-        q(:,1), q(:,2), g_k, g_rel_k, eta_k, uZero, qd(:,1), a);
+        q(:,1), q(:,2), g_k, g_rel_k, eta_k, uZero, qd(:,1), a, ...
+        f_frame_0_b_ext, f_frame_0_s_ext);
 
     % Compute Inputs
     if isFullyActuated
@@ -99,8 +104,12 @@ function [u, solInfo] = inverseDynamicsDEL(system, simPars, q, qd, h, lbu, ubu)
     end
 
     %% Final step
+    f_frame_N_b_ext = simPars.externalWrench_b.getCurrentWrench(system.nFrames, tout(end));
+    f_frame_N_s_ext = simPars.externalWrench_s.getCurrentWrench(system.nFrames, tout(end));
+
     res_N1 = elara.dynamics.num.DELResidualFinalStep( ...
-        system, h, simPars.g, q(:,nSteps), q(:,nSteps+1), uZero, qd(:,nSteps+1), a);
+        system, h, simPars.g, q(:,nSteps), q(:,nSteps+1), uZero, qd(:,nSteps+1), a, ...
+        f_frame_N_b_ext, f_frame_N_s_ext);
 
     g_rel_k1 = system.computeJointTransformations(q(:,nSteps+1));
     B_k1 = system.computeInputMatrixFast(q(:,nSteps+1), g_rel_k1);

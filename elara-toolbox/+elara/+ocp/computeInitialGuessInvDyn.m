@@ -191,7 +191,7 @@ function [q_init, q_dot_init, u_init, MBSim, qF, uF] = computeInitialGuessInvDyn
                 systemNum, simPars, q_init, q_dot_init, h_ID, OCP.uMin, OCP.uMax);
         case "ODE"
             [uInit_ID, solInfo] = elara.dynamics.num.inverseDynamicsODE( ...
-                systemNum, simPars, q_init, q_dot_init, q_ddot_init, OCP.uMin, OCP.uMax);
+                systemNum, simPars, q_init, q_dot_init, q_ddot_init, tout_ID, OCP.uMin, OCP.uMax);
         otherwise
     end
     fprintf("Inverse dynamics residual norm: max = %e, mean = %e\n", max(abs(solInfo.resNorm)), mean(abs(solInfo.resNorm)));
