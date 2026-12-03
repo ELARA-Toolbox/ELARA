@@ -9,7 +9,7 @@ repoFolder = fileparts(toolboxFolder);
 
 opts = matlab.addons.toolbox.ToolboxOptions(toolboxFolder, identifier);
 
-opts.ToolboxVersion = "0.4.0";
+opts.ToolboxVersion = "0.5.0";
 opts.ToolboxName = "ELARA Robot Simulation and Control Toolbox";
 opts.ToolboxImageFile = fullfile(repoFolder, ...
     "doc", ".assets/elara_logo.png");
@@ -32,7 +32,7 @@ opts.SupportedPlatforms.MatlabOnline = true;
 opts.MinimumMatlabRelease = "R2025b";
 opts.MaximumMatlabRelease = "";
 
-opts.OutputFile = fullfile(toolboxFolder, "elara-toolbox.mltbx");
+opts.OutputFile = fullfile(repoFolder, "elara-toolbox.mltbx");
 
 %% Package Toolbox
 matlab.addons.toolbox.packageToolbox(opts);
