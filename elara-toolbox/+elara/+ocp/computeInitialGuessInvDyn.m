@@ -207,6 +207,7 @@ function [q_init, q_dot_init, u_init, MBSim, qF, uF] = computeInitialGuessInvDyn
     MBSim.parameters.qDot0 = qDot0;
 
     % Initial-guess controls
+    MBSim.parameters.uConst = [];
     MBSim.parameters.uSampleTimes  = tout_ID;
     MBSim.parameters.uSampleValues = uInit_ID;
 
