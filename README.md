@@ -13,6 +13,20 @@
 ELARA, short for **Efficient Lie-group Algorithms for Flexible Robotic Analysis and Control**, is a MATLAB toolbox for the simulation and optimal control of robotic multibody systems consisting of rigid and highly flexible links.
 It combines Lie-group kinematics on SE(3), rigid multibody dynamics, geometrically exact beam models, structure-preserving variational integration, and CasADi-based direct optimal control.
 
+<p align="center">
+  <img src="doc/.assets/example-videos/example-1.gif" width="21.14%" alt="Simulation example 1"/>
+  <img src="doc/.assets/example-videos/example-2.gif" width="29.62%" alt="Simulation example 2"/>
+  <img src="doc/.assets/example-videos/example-3.gif" width="24.36%" alt="Simulation example 3"/>
+  <img src="doc/.assets/example-videos/example-4.gif" width="18.88%" alt="Optimal Control example 1"/>
+</p>
+
+<p align="center">
+  <img src="doc/.assets/example-videos/example-5.gif" width="11.81%" alt="Optimal Control example 2"/>
+  <img src="doc/.assets/example-videos/example-6.gif" width="20.52%" alt="Optimal Control example 3"/>
+  <img src="doc/.assets/example-videos/example-peter-tr.gif" width="23.90%" alt="PETER tracking"/>
+  <img src="doc/.assets/example-videos/example-peter-val.jpg" width="37.88%" alt="PETER validation"/>
+</p>
+
 ## Features
 
 - Supports rigid-flexible multibody systems with open-tree kinematics consisting of rigid links, flexible beam links, and one-DoF revolute or finite-pitch screw joints
@@ -27,14 +41,14 @@ It combines Lie-group kinematics on SE(3), rigid multibody dynamics, geometrical
 ## Requirements
 
 - MATLAB `R2025b` or later
-- Signal Processing Toolbox: required by the public SO(3) and SE(3) exponential-map functions used in the core simulation workflow
 
 Optional dependencies:
 
-- CasADi for MATLAB: required for optimal control or other optimization-related tasks (tested with version `3.7.2`)
+- CasADi for MATLAB: required for optimal control or other optimization-related tasks (tested with version `3.8.2`)
 - MATLAB Coder and a supported C++ compiler for optional MEX generation
+- Signal Processing Toolbox for standalone SO(3)/SE(3) exponential-map utilities and their differentials, which use `sinc`, and the corresponding tests
 - Symbolic Math Toolbox for tendon-path derivatives
-- Robotics System Toolbox, Optimization Toolbox, and Mapping Toolbox for selected optimal-control helpers; see the [documentation](elara-toolbox/doc/index.md#requirements-and-setup) for feature-level details
+- Robotics System Toolbox and Optimization Toolbox for selected helpers and examples; see the [documentation](elara-toolbox/doc/index.md#requirements-and-setup) for feature-level details
 
 ### Toolbox Installation
 
@@ -42,7 +56,7 @@ There are several convenient ways to install ELARA:
 
 - MATLAB Add-On Explorer (recommended): ELARA can be found by searching for its name and selecting **Install**. The same installation is available through [MATLAB File Exchange](https://www.mathworks.com/matlabcentral/fileexchange/183990-elara-flexible-robot-simulation-and-control-toolbox).
 - Packaged toolbox file: download the toolbox file `elara-toolbox.mltbx` from the release page, then double-click on it or run `matlab.addons.install("elara-toolbox.mltbx")`.
-- Local repository clone: the folder `elara-toolbox`, including its subfolders, can be added to the MATLAB path.
+- Local repository clone: Clone or download the repository, and add the folder `elara-toolbox` (including its subfolders) to the MATLAB path.
 
 ### Optional Components
 
@@ -157,11 +171,15 @@ These contributions are marked in the comments.
 
 ## Developer Documentation
 
-- For a release, the toolbox is packaged with the script `tools/packageToolbox.m`, which creates the corresponding `.mltbx` file.
+- For a release, the toolbox is packaged with the script `tools/packageToolbox.m`, which creates `elara-toolbox/elara-toolbox.mltbx`.
 The version number in the script must be incremented manually.
 
-- HTML documentation is generated from the markdown source files under `elara-toolbox/doc` using [MATLAB DocMaker](https://github.com/mathworks/docmaker/tree/master), which must be installed on the system.
-Run `tools/buildDocs.m` to build the HTML files.
+- HTML documentation is generated from the markdown source files under `elara-toolbox/doc` using [MATLAB DocMaker](https://github.com/mathworks/docmaker/tree/master) (tested with version 0.8), which must be installed on the system.
+Run `tools/buildDocs.m` to build the HTML files.
+The build copies the MathJax `boldsymbol` extension from `elara-toolbox/doc/third-party/mathjax` into the generated documentation resources.
+Commit the generated HTML and resources, including the extension, so users can view the documentation without installing DocMaker or rebuilding it.
+
+- Custom assertions, errors, and warnings use condition-based identifiers under `elara:`. Reuse an existing identifier for the same condition across numeric/symbolic implementations and integrators; the message may provide context for each call site. Keep identifiers as literal strings so code-generated kernels do not require runtime identifier lookups. MATLAB's own validator and warning-control identifiers retain their `MATLAB:` namespace.
 
 ## Contact & Support
 

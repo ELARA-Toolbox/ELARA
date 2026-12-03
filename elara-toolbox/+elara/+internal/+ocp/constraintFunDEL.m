@@ -51,7 +51,7 @@ function [c, lb_c, ub_c, g, c_DEL, c_WS] = constraintFunDEL(OCP, q, u, opts)
         q_k1Sym = casadi.MX.sym('q_k1', system.nDoF, 1);
         u_kSym  = casadi.MX.sym('u_k', system.nInputs, 1);
 
-        DEL_res_k_sym = elara.dynamics.sym.DELResidual(system, simPars, q_k0Sym, q_kSym, q_k1Sym, u_kSym, h, aStep);
+        DEL_res_k_sym = elara.dynamics.sym.DELResidual(system, simPars.g, q_k0Sym, q_kSym, q_k1Sym, u_kSym, h, aStep);
         stepFun = casadi.Function('FStep', {q_k0Sym, q_kSym, q_k1Sym, u_kSym }, {DEL_res_k_sym});
     end
 
@@ -67,9 +67,9 @@ function [c, lb_c, ub_c, g, c_DEL, c_WS] = constraintFunDEL(OCP, q, u, opts)
     %% Initial step (k,k+1) = (0,1) (indices (1,2))
     [g_k, g_rel_k] = system.computeFwdKin(q{1});
     [g_k1, g_rel_k1] = system.computeFwdKin(q{2});
-    eta_k = system.computeDiscreteAbsoluteVelocities(g_rel_k, g_rel_k1, h);
+    eta_k = system.computeDiscreteAbsoluteVelocitiesFast(g_rel_k, g_rel_k1, h);
 
-    c_DEL{1} = elara.dynamics.sym.DELResidualInitialStep_noKinematics( system, simPars, ...
+    c_DEL{1} = elara.dynamics.sym.DELResidualInitialStep_noKinematics( system, simPars.g, ...
         q{1}, q{2}, g_k, g_rel_k, eta_k, u{1}, OCP.qDot0, h, aFirstLast);
 
     lb_c{1,1} = zeros(system.nDoF, 1);
@@ -109,13 +109,13 @@ function [c, lb_c, ub_c, g, c_DEL, c_WS] = constraintFunDEL(OCP, q, u, opts)
         g_rel_k = g_rel_k1;
 
         [g_k1, g_rel_k1] = system.computeFwdKin(q{k+1});
-        eta_k = system.computeDiscreteAbsoluteVelocities(g_rel_k, g_rel_k1, h);
+        eta_k = system.computeDiscreteAbsoluteVelocitiesFast(g_rel_k, g_rel_k1, h);
 
         if opts.useCasadiStepFunctions
             c_DEL{k} = stepFun(q{k-1}, q{k}, q{k+1}, u{k});
         else
             c_DEL{k} = elara.dynamics.sym.DELResidual_noKinematics( ...
-                system, simPars, q{k-1}, q{k}, q{k+1}, g_k, g_rel_k, ...
+                system, simPars.g, q{k-1}, q{k}, q{k+1}, g_k, g_rel_k, ...
                 eta_k, eta_k0, u{k}, f_frame_k_b_ext, f_frame_k_s_ext, h, aStep);
         end
 
@@ -177,9 +177,9 @@ function [c, lb_c, ub_c, g, c_DEL, c_WS] = constraintFunDEL(OCP, q, u, opts)
     if ~isempty(OCP.qDotF)
         g_rel_N  = system.computeJointTransformations(q{nSteps});
         [g_N1, g_rel_N1] = system.computeFwdKin(q{nSteps+1});
-        eta_N = system.computeDiscreteAbsoluteVelocities(g_rel_N, g_rel_N1, h);
+        eta_N = system.computeDiscreteAbsoluteVelocitiesFast(g_rel_N, g_rel_N1, h);
 
-        c_DEL_N1 = elara.dynamics.sym.DELResidualFinalStep_noKinematics( system, simPars, ...
+        c_DEL_N1 = elara.dynamics.sym.DELResidualFinalStep_noKinematics( system, simPars.g, ...
             q{nSteps}, q{nSteps+1}, g_N1, g_rel_N1, ...
             eta_N, u{nSteps+1}, OCP.qDotF, h, aFirstLast);
 

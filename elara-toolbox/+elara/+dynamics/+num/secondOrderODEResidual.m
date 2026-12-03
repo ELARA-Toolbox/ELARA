@@ -42,7 +42,7 @@ function f = secondOrderODEResidual(t, q, q_dot, q_ddot, u, system, simPars) %#c
     % Generalized forces (stress, dissipation and system inputs)
     f_gen = system.cSys .* (q - system.qRef) ...
         + system.dSys .* q_dot ...
-        - system.computeInputMatrix(q, g_rel) * u;
+        - system.computeInputMatrixFast(q, g_rel) * u;
 
     % External frame forces from the environment
     f_frame_b = simPars.externalWrench_b.getCurrentWrench(system.nFrames, t);
@@ -50,7 +50,7 @@ function f = secondOrderODEResidual(t, q, q_dot, q_ddot, u, system, simPars) %#c
 
     % Get gravity and external spatial forces transformed to the body-fixed
     % frames
-    f_frame_b = -f_frame_b + elara.dynamics.num.bodyFixedFrameForces(g, f_frame_s, system, simPars);
+    f_frame_b = -f_frame_b + elara.dynamics.num.bodyFixedFrameForces(g, f_frame_s, system, simPars.g);
 
     % Compute sum of generalized forces
     for iFrm = 1:system.nFrames

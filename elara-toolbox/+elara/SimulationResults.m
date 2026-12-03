@@ -7,11 +7,11 @@ classdef SimulationResults
     % Technical University of Munich
     properties
         %% Simulation Results Data
-        eta   (6,:,:)   double  % se(3) frame velocities   (6, nFrames, nTimes)
-        g     (4,4,:,:) double  % Frame configurations     (4, 4, nFrames, nTimes)
-        q     (:,:)     double  % Generalized coordinates  (nDoF, nTimes)
-        q_dot (:,:)     double  % Generalized velocities   (nDoF, nTimes)
-        tout  (:,1)     double  % Time values              (nTimes, 1)
+        eta   (6,:,:)   double  % se(3) frame velocities   (6, nFrames, nSteps)
+        g     (4,4,:,:) double  % Frame configurations     (4, 4, nFrames, nSteps)
+        q     (:,:)     double  % Generalized coordinates  (nDoF, nSteps)
+        q_dot (:,:)     double  % Generalized velocities   (nDoF, nSteps)
+        tout  (:,1)     double  % Time values              (nSteps, 1)
 
 
         %% System Energies corresponding to the Simulation Results
@@ -22,17 +22,21 @@ classdef SimulationResults
 
         %% Solver Metadata for Implicit Solvers
 
-        % Number of implicit-solver iterations (1, nTimes)
+        % Number of implicit-solver iterations (1, nSteps)
         solverIterations (1,:) double
 
-        % Residual error after implicit-solver convergence (1, nTimes)
+        % Residual error after implicit-solver convergence (1, nSteps)
         solverResidual   (1,:) double
 
         % Exit flag of the implicit solver (Note: Meaning can depend on the
-        % solver used) (1, nTimes)
+        % solver used) (1, nSteps)
         solverExitFlag   (1,:) double
 
         %% Overall Simulation Metadata
+
+        % Overall status: 0 = failed or not yet simulated, 1 = successful,
+        % 2 = successful using toleranceLimit instead of tolerance (VI only).
+        simulationStatus (1,1) double = 0;
 
         % Total computational time of the simulation
         computationTime (1,1) double
@@ -44,19 +48,20 @@ classdef SimulationResults
             % results.
             % The velocity matrix is optional; if no velocities are given,
             % they are computed from the configurations via finite
-            % differences.
+            % differences, which require uniformly spaced sample times and
+            % at least four samples for order 2 or six samples for order 4.
             arguments
                 % Object defining the multibody system
                 system  (1,1) elara.SystemNum
 
-                % Time vector
+                % Time vector; must be uniform when estimating velocities.
                 tout    (:,1) double
 
-                % Configurations at the times in tout, (nDoF, nTimes)
+                % Configurations at the times in tout, (nDoF, nSteps)
                 q       (:,:) double
 
                 % Generalized velocities at the times in tout,
-                % (nDoF, nTimes)
+                % (nDoF, nSteps)
                 % Optional: if not given, they are computed via finite
                 % differences.
                 q_dot   (:,:) double = nan;
@@ -65,9 +70,30 @@ classdef SimulationResults
                 % the velocities
                 opts.finiteDifferenceOrder (1,1) double {mustBeMember(opts.finiteDifferenceOrder, [2,4])}= 2;
             end
-            % Use finite differences if velocities are not given
-            if isnan(q_dot)
-                [q_dot, ~] = diffHigherOrder(q, tout(2)-tout(1), opts.finiteDifferenceOrder);
+            % Scalar NaN marks omitted velocities. Explicit velocity arrays
+            % may contain NaNs, for example at the final VI time node.
+            if isscalar(q_dot) && isnan(q_dot)
+                assert(numel(tout) >= 2, 'elara:InvalidTimeGrid', ...
+                    'Finite-difference velocities require at least two sample times.');
+                timeSteps = diff(tout);
+                h = mean(timeSteps);
+                assert(isreal(tout) && all(isfinite(tout)) ...
+                    && all(timeSteps > 0) && isfinite(h), ...
+                    'elara:InvalidTimeGrid', ...
+                    'Finite-difference velocities require finite, strictly increasing sample times.');
+
+                % Allow small relative spacing differences and roundoff
+                % from subtracting timestamps with a nonzero time origin.
+                gridTolerance = 1e-8*abs(h) + 8*eps(max(abs(tout)));
+                assert(all(abs(timeSteps-h) <= gridTolerance), ...
+                    'elara:NonuniformTimeGrid', ...
+                    ['Finite-difference velocities require uniformly spaced sample times. ' ...
+                    'Supply q_dot explicitly for a nonuniform time grid.']);
+                assert(numel(tout) >= opts.finiteDifferenceOrder + 2, ...
+                    'elara:InsufficientSamples', ...
+                    ['Finite-difference velocities require four samples for order 2 or six for order 4. ' ...
+                    'Supply q_dot explicitly for a shorter trajectory.']);
+                [q_dot, ~] = diffHigherOrder(q, h, opts.finiteDifferenceOrder);
             end
 
             % Check if compiled mex files are available

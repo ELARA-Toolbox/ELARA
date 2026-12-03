@@ -32,6 +32,8 @@ classdef ODEDirect < elara.abstract.IntegratorODE
                 MBSim   (1,1) elara.Simulation
             end
 
+            obj.validateSystemInputs(MBSim.system, MBSim.parameters);
+
             % Check if compiled mex files are available
             if obj.useMassMatrixForm
                 useMex = elara.internal.isMexAvailable("elara.mex.firstOrderRHS_mex") ...
@@ -96,6 +98,7 @@ classdef ODEDirect < elara.abstract.IntegratorODE
             tFullODE = toc;
 
             simRes.computationTime = tSim;
+            simRes.simulationStatus = double(tout(end) >= MBSim.parameters.tEnd);
 
             if obj.showConsoleOutput
                 % Display metadata

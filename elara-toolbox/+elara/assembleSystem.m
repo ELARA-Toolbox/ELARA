@@ -23,16 +23,19 @@ function sys = assembleSystem(links, sys)
 
     % Check that we have only one body with parent 0
     assert( isscalar(links([links.parentLink] == 0)), ...
+        'elara:InvalidRootLinkCount', ...
         "Multiple links specified with no parent." ...
         );
 
     % Check that all parent numbers are valid link numbers
     assert( all([links.parentLink] < numel(links)), ...
+        'elara:InvalidParentLink', ...
         "Parent link number is invalid: Number exceeds the number of links in the system." ...
         );
 
     % Verify that we have only one body with TCP
     assert( sum([links.hasTCP]) <= 1, ...
+        'elara:MultipleTCPFrames', ...
         "Multiple links specified with TCP. Only one TCP definition allowed." ...
         );
 
@@ -62,7 +65,8 @@ function sys = assembleSystem(links, sys)
     end
 
     % Check topology
-    assert(~linkGraph.hascycles, "System topology contains cycles. Please make sure the system has open-tree structure.")
+    assert(~linkGraph.hascycles, 'elara:InvalidSystemTopology', ...
+        "System topology contains cycles. Please make sure the system has open-tree structure.")
 
     % Store adjacency matrix
     % Note: Convert from sparse to full matrix to support code generation
@@ -224,12 +228,10 @@ function sys = assembleSystem(links, sys)
         else
             %%% Flexible link
 
-            % Get factors for node masses
+            % Trapezoidal weights for all physical beam nodes. A clamped
+            % base node is omitted below through nodeIndices.
             nNodes = length(linkFrames);
-            factors = [0.5;ones(nNodes-1,1);0.5];
-
-            % If beam is the first link in the system and it's a cantilever
-            % beam, the factor of the first node is one
+            factors = [0.5; ones(links(iLink).nSegments-1,1); 0.5];
 
             % Get local node indices that include the first node;
             % for cantilever beams, the node index of the first frame is 2
@@ -247,7 +249,7 @@ function sys = assembleSystem(links, sys)
                 iCurNode = nodeIndices(iFrm);
 
                 if isempty(links(iLink).M_a)
-                    MGen(:,:,iCurFrame)          = l*factors(iCurNode)*links(iLink).beamParameters.Mgen;
+                    MGen(:,:,iCurFrame)     = l*factors(iCurNode)*links(iLink).beamParameters.Mgen;
                     sys.frames.m(iCurFrame) = l*factors(iCurNode)*links(iLink).beamParameters.m;
                 else
                     MGen(:,:,iCurFrame) = ...
@@ -317,7 +319,7 @@ function sys = assembleSystem(links, sys)
                 sys.dSys(frameQIndices) = l * Ba.' * links(iCurLink).beamParameters.d;
                 sys.qRef(frameQIndices) = Ba.' * links(iCurLink).xiRef(:,segNrLocal);
             otherwise
-                error("Invalid joint type specified.");
+                error('elara:InvalidJointType', "Invalid joint type specified.");
         end
     end
 
@@ -365,6 +367,7 @@ function sys = assembleSystem(links, sys)
             assert(nDisksLink >= 2 && all(isfinite(sDisksLink)) && ...
                 all(diff(sDisksLink) > 0) && ...
                 sDisksLink(1) >= 0 && sDisksLink(end) <= links(iLink).L, ...
+                'elara:InvalidTendonDiskPositions', ...
                 ['Disk positions must be finite, strictly increasing, and ', ...
                 'within the flexible-link arc-length range.']);
 
@@ -372,6 +375,7 @@ function sys = assembleSystem(links, sys)
                 case "continuous"
                     sys.tendonActuationType(iLink) = 1;
                     assert(isequal(sDisksLink, sFramesLink), ...
+                        'elara:InvalidContinuousRoutingDisks', ...
                         'Disks and Frame position must be identical for continuous tendon actuation')
                 case "discrete"
                     sys.tendonActuationType(iLink) = 2;
@@ -383,6 +387,7 @@ function sys = assembleSystem(links, sys)
                 floor(links(iLink).tendonActuation.terminationDisks)) && ...
                 all(links(iLink).tendonActuation.terminationDisks >= 2) && ...
                 all(links(iLink).tendonActuation.terminationDisks <= nDisksLink), ...
+                'elara:InvalidTendonTerminationDisks', ...
                 'Termination disks must be integer indices from 2 through nDisks.');
             nDisks(iLink) = nDisksLink;
             sDisks = [sDisks; sDisksLink];
@@ -434,7 +439,6 @@ function sys = assembleSystem(links, sys)
             end
             nSectionsBetweenDisks = [nSectionsBetweenDisks nSectionsBetweenDisksLink];
 
-
             sys.frames.uIndices(1,actuatedFrames) = lastIndexU;
             sys.frames.uIndices(2,actuatedFrames) = lastIndexU + nTendons - 1;
             lastIndexU = lastIndexU + nTendons;
@@ -444,8 +448,6 @@ function sys = assembleSystem(links, sys)
             nSectionsInLink(iLink) = sum(nSectionsBetweenDisksLink);
             iSectionsBetweenDisks = [iSectionsBetweenDisks iSectionsBetweenDisksLink];
         end
-
-
     end
     sys.nTendonDisksInLink = nDisks;
     sys.iTendonDisksInLink = iDisks;
@@ -457,7 +459,7 @@ function sys = assembleSystem(links, sys)
     sys.tendonSectionFrameIndex = frameIndexSection;
 
     % Number of system inputs
-    sys.nInputs =  max(sys.frames.uIndices(2,:));
+    sys.nInputs = max(sys.frames.uIndices(2,:));
 
 
     %% Compute data for tendon actuation

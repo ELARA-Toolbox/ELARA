@@ -5,6 +5,7 @@
 % mounted at its end via a revolute joint.
 % The simulation starts in the equilibrium configuration, and the system is
 % excited by an external force at the start.
+% Requires Optimization Toolbox for the static equilibrium solve with fsolve.
 %
 % Maximilian Herrmann
 % Chair of Automatic Control
@@ -105,7 +106,7 @@ if COMPUTE_EQU_CONFIG
     uEqu = zeros(MBSim.system.nInputs, 1);
     tic;
     qEqu = fsolve( ...
-        @(q) elara.statics.num.residual(MBSim.system, MBSim.parameters, q, uEqu), ...
+        @(q) elara.statics.num.residual(MBSim.system, MBSim.parameters.g, q, uEqu), ...
         zeros(MBSim.system.nDoF,1) ...
         );
     tEquFsolve = toc;

@@ -13,6 +13,9 @@ function [NLPSolver, constrDef] = initializeSolver(OCP, opts)
 
         % Draw debug plots (constraint Jacobian etc.)?
         opts.showDebugPlots (1,1) logical = false;
+
+        % CasADi linear solver for the ODE mass matrix; ignored for DEL.
+        opts.ODELinearSolver (1,1) string {mustBeNonzeroLengthText} = "symbolicqr";
     end
 
     %% Initial checks
@@ -20,14 +23,17 @@ function [NLPSolver, constrDef] = initializeSolver(OCP, opts)
     nDoF = OCP.systemSym.nDoF;
 
     % Check end time and time step and display warning if the time step is
-    % not an even divisor of the end time (important for simulation studies)
-    if rem(OCP.tEnd, OCP.h*OCP.nSteps)
-        warning("OCP time step (h=%.3e) is not an even divisor of the end time (%.3f)!", OCP.h, OCP.tEnd);
+    % not an even divisor of the end time (important for simulation studies).
+    % Allow roundoff when reconstructing the endpoint from decimal steps.
+    if abs(OCP.h*OCP.nSteps - OCP.tEnd) > 8*eps(OCP.tEnd)
+        warning('elara:InexactTimeGrid', ...
+            "OCP time step (h=%.3e) is not an even divisor of the end time (%.3f)!", OCP.h, OCP.tEnd);
     end
 
     % Verify that the TCP is defined for the system
     if ~OCP.systemSym.indexTCPFrame
-        warning("No TCP frame defined in the ELARA System object. Using last system frame as the TCP frame.")
+        warning('elara:MissingTCPFrame', ...
+            "No TCP frame defined in the ELARA System object. Using last system frame as the TCP frame.")
         indexTCPFrame = OCP.systemSym.nFrames;
     else
         indexTCPFrame = OCP.systemSym.indexTCPFrame;
@@ -37,8 +43,10 @@ function [NLPSolver, constrDef] = initializeSolver(OCP, opts)
     % active
     if OCP.runningCostActive(5)
         assert(~isempty(OCP.x_TCP_traj), ...
+            'elara:MissingTCPReferenceTrajectory', ...
             "No TCP trajectory specified but TCP tracking cost active.");
         assert(size(OCP.x_TCP_traj,2) == OCP.nSteps+1, ...
+            'elara:InvalidTCPReferenceTrajectoryDimensions', ...
             "TCP trajectory must contain one column per OCP time node.");
     end
 
@@ -92,7 +100,10 @@ function [NLPSolver, constrDef] = initializeSolver(OCP, opts)
         udd_C = cell(size(B,1),1);
         for iStep = 1:size(B,1)
             for iCP = 1:OCP.nInputSplinePoints
-                if any(B(iStep,iCP))
+                % A basis function can vanish while its derivatives do not,
+                % especially at clamped endpoints. Keep the union of their
+                % supports so constant controls have zero derivative costs.
+                if any([B(iStep,iCP), B_dt(iStep,iCP), B_ddt(iStep,iCP)])
                     if isempty(u_C{iStep})
                         u_C{iStep}   = B(iStep, iCP) * z_C{iCP};
                         ud_C{iStep}  = B_dt(iStep, iCP) * z_C{iCP};
@@ -130,7 +141,8 @@ function [NLPSolver, constrDef] = initializeSolver(OCP, opts)
         [c, lb_c, ub_c, g, c_dyn, c_WS] = elara.internal.ocp.constraintFunDEL(OCP, x_C, u_C, ...
             "useCasadiStepFunctions", opts.useCasadiStepFunctions);
     else
-        [c, lb_c, ub_c, g, c_dyn, c_WS] = elara.internal.ocp.constraintFunODE(OCP, x_C, u_C);
+        [c, lb_c, ub_c, g, c_dyn, c_WS] = elara.internal.ocp.constraintFunODE(OCP, x_C, u_C, ...
+            "ODELinearSolver", opts.ODELinearSolver);
     end
     g_F = g{end};
 

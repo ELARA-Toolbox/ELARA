@@ -20,18 +20,25 @@ function simResults = integrateVIBroyden(system, simPars, solverConfig) %#codege
     %% Validate Simulation Input Data
 
     assert( numel(simPars.q0) == system.nDoF, ...
+        'elara:InvalidCoordinateDimensions', ...
         "The initial-coordinate vector must contain nDoF elements.");
     assert( solverConfig.h > 0, ...
+        'elara:InvalidTimeStep', ...
         "Time step h must be non-zero and positive.");
     assert( simPars.tEnd > 0, ...
+        'elara:InvalidEndTime', ...
         "Simulation end time tEnd must be non-zero and positive.");
     assert( isempty(simPars.uConst) || numel(simPars.uConst) == system.nInputs, ...
+        'elara:InvalidConstantInputDimensions', ...
         "The constant-input vector must contain nInputs elements.");
     assert( isempty(simPars.uSampleValues) || size(simPars.uSampleValues,1) == system.nInputs, ...
+        'elara:InvalidSampledInputDimensions', ...
         "The time-varying input matrix must have one row per system input.");
     assert( isempty(simPars.externalWrench_b.maximumWrench) || size(simPars.externalWrench_b.maximumWrench,2) == system.nFrames, ...
+        'elara:InvalidWrenchFrameCount', ...
         "The body-fixed wrench matrix must have one column per frame.");
     assert( isempty(simPars.externalWrench_s.maximumWrench) || size(simPars.externalWrench_s.maximumWrench,2) == system.nFrames, ...
+        'elara:InvalidWrenchFrameCount', ...
         "The spatial-wrench matrix must have one column per frame.");
 
 
@@ -46,6 +53,8 @@ function simResults = integrateVIBroyden(system, simPars, solverConfig) %#codege
 
     % Number of integration steps
     nSteps = round( simPars.tEnd / h );
+    assert(nSteps >= 1, 'elara:InvalidTimeGrid', ...
+        'The time grid must contain at least one step. Reduce h or increase tEnd.');
 
     % Time vector (has length nSteps + 1)
     tout = (0:h:h*nSteps)';
@@ -86,11 +95,11 @@ function simResults = integrateVIBroyden(system, simPars, solverConfig) %#codege
     f_frame_0_b = simPars.externalWrench_b.getCurrentWrench(system.nFrames, 0);
     f_frame_0_s = simPars.externalWrench_s.getCurrentWrench(system.nFrames, 0);
     
-    f_frame_0_b = -h*(1-a)*f_frame_0_b + h*(1-a)*elara.dynamics.num.bodyFixedFrameForces(g_0, f_frame_0_s, system, simPars);
+    f_frame_0_b = -h*(1-a)*f_frame_0_b + h*(1-a)*elara.dynamics.num.bodyFixedFrameForces(g_0, f_frame_0_s, system, simPars.g);
 
     % Generalized Forces (stresses, actuation and initial momentum)
     f_gen_0 = h*(1-a)*system.cSys .* (q_k - system.qRef) ...
-        - h*(1-a)*system.computeInputMatrix(q_k, g_rel_0) * u(:,1) ...
+        - h*(1-a)*system.computeInputMatrixFast(q_k, g_rel_0) * u(:,1) ...
         - p_0;
 
     %%% Solve initial step
@@ -125,13 +134,17 @@ function simResults = integrateVIBroyden(system, simPars, solverConfig) %#codege
     %% Integration loop
 
     nStepsDone = nSteps;
+    if (solData_k.ExitFlag && solData_k.ImplicitError > solverConfig.toleranceLimit) ...
+            || ~isfinite(solData_k.ImplicitError)
+        nStepsDone = 0;
+    end
     forceSolverIteration = false;
 
     % Use rectangle rule in integration loop for better performance and
     % faster convergences
     aLoop = solverConfig.aTrapez;
 
-    for k = 2:nSteps
+    for k = 2:nStepsDone
         % Check the iteration count from the previous time step and recompute
         % Jacobian if necessary
         updateInvJacobian = ImplicitIterations(k-1) > solverConfig.JacobianIterationThreshold;
@@ -153,12 +166,12 @@ function simResults = integrateVIBroyden(system, simPars, solverConfig) %#codege
         % * Inertia term
         f_frame_k_b = ...
             - h*f_frame_k_b ...
-            + h*elara.dynamics.num.bodyFixedFrameForces(g_k, f_frame_k_s, system, simPars) ...
+            + h*elara.dynamics.num.bodyFixedFrameForces(g_k, f_frame_k_s, system, simPars.g) ...
             - computeInertiaTerm(system, eta_k0, h);
 
         % Compute Generalized Forces (stresses and actuation)
         f_gen_k = h*system.cSys .* (q_k - system.qRef) ...
-            - h*system.computeInputMatrix(q_k, g_rel_k) * u(:,k)...
+            - h*system.computeInputMatrixFast(q_k, g_rel_k) * u(:,k)...
             + aLoop*system.dSys .* (q_k-q_k0);
 
         % Solve implicit DEL equation
@@ -181,8 +194,8 @@ function simResults = integrateVIBroyden(system, simPars, solverConfig) %#codege
         % Check if solver was successful; cancel simulation if residual is
         % above residual limit
         if ( solData_k.ExitFlag && solData_k.ImplicitError > solverConfig.toleranceLimit ) ...
-                || isnan(solData_k.ImplicitError)
-            nStepsDone = k;
+                || ~isfinite(solData_k.ImplicitError)
+            nStepsDone = k-1;
             break;
         end
     end
@@ -190,8 +203,8 @@ function simResults = integrateVIBroyden(system, simPars, solverConfig) %#codege
     % Discrete velocities at the final step:
     % Not defined since there is no future time step anymore
     % (velocity at k is the velocity in interval k, k+1)
-    eta(:,:,end) = nan(6, system.nFrames);
-    q_dot(:,end) = nan(system.nDoF, 1);
+    eta(:,:,nStepsDone+1) = nan(6, system.nFrames);
+    q_dot(:,nStepsDone+1) = nan(system.nDoF, 1);
 
 
     %% Assign to output object

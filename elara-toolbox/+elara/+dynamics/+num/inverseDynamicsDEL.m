@@ -35,7 +35,7 @@ function [u, solInfo] = inverseDynamicsDEL(system, simPars, q, qd, h, lbu, ubu)
 
     [g_k, g_rel_k]  = system.computeFwdKin(q(:,1));
 
-    B_1 = system.computeInputMatrix(q(:,1), g_rel_k);
+    B_1 = system.computeInputMatrixFast(q(:,1), g_rel_k);
     isFullyActuated = rank(B_1) == system.nDoF;
 
 
@@ -44,25 +44,28 @@ function [u, solInfo] = inverseDynamicsDEL(system, simPars, q, qd, h, lbu, ubu)
     % Gen. trapezoidal rule coefficient
     a = 1/2;
 
+    % External frame forces from the environment
+    f_frame_0_b_ext = simPars.externalWrench_b.getCurrentWrench(system.nFrames, tout(1));
+    f_frame_0_s_ext = simPars.externalWrench_s.getCurrentWrench(system.nFrames, tout(1));
+
     % DEL residual
     [g_k1, g_rel_k1] = system.computeFwdKin(q(:,2));
-    eta_k = system.computeDiscreteAbsoluteVelocities(g_rel_k, g_rel_k1, h);
-    res_0 = elara.dynamics.num.DELResidualInitialStep_noKinematics(system, h, simPars, ...
-        q(:,1), q(:,2), g_k, g_rel_k, eta_k, uZero, qd(:,1), a);
+    eta_k = system.computeDiscreteAbsoluteVelocitiesFast(g_rel_k, g_rel_k1, h);
+    res_0 = elara.dynamics.num.DELResidualInitialStep_noKinematics( ...
+        system, h, simPars.g, ...
+        q(:,1), q(:,2), g_k, g_rel_k, eta_k, uZero, qd(:,1), a, ...
+        f_frame_0_b_ext, f_frame_0_s_ext);
 
-    
     % Compute Inputs
     if isFullyActuated
         % Fully actuated system: Directly invert input matrix
-        u(:,1) = ((1-a)*B_1) \ res_0;
+        u(:,1) = ((1-a)*B_1) \ res_0 / h;
     else
         % Underactuated system
-        % Note: We directly combine the trapezoidal rule factor (1-a) in the
-        % first step with the time step h
         [u(:,1), solInfo_1] = elara.internal.dynamics.solveSystemInputs( ...
-            system, res_0/(1-a), q(:,1), lbu, ubu);
+            system, -res_0/(1-a)/h, q(:,1), lbu, ubu);
 
-        solInfo.resNorm(1)  = solInfo_1.resNorm;
+        solInfo.resNorm(1) = solInfo_1.resNorm;
         solInfo.rank_B(1) = rank(B_1);
         solInfo.cond_B(1) = cond(B_1);
     end
@@ -74,46 +77,50 @@ function [u, solInfo] = inverseDynamicsDEL(system, simPars, q, qd, h, lbu, ubu)
         g_rel_k = g_rel_k1;
 
         [g_k1, g_rel_k1] = system.computeFwdKin(q(:,k+1));
-        eta_k = system.computeDiscreteAbsoluteVelocities(g_rel_k, g_rel_k1, h);
+        eta_k = system.computeDiscreteAbsoluteVelocitiesFast(g_rel_k, g_rel_k1, h);
 
         % External frame forces from the environment
         f_frame_k_b_ext = simPars.externalWrench_b.getCurrentWrench(system.nFrames, tout(k));
         f_frame_k_s_ext = simPars.externalWrench_s.getCurrentWrench(system.nFrames, tout(k));
 
         % Get residual
-        res_k = elara.dynamics.num.DELResidual_noKinematics(system, simPars, ...
+        res_k = elara.dynamics.num.DELResidual_noKinematics(system, simPars.g, ...
             q(:,k-1), q(:,k), q(:,k+1), g_k, g_rel_k, eta_k, eta_k0, ...
             uZero, f_frame_k_b_ext, f_frame_k_s_ext, h, a);
 
-        B_k = system.computeInputMatrix(q(:,k), g_rel_k);
+        B_k = system.computeInputMatrixFast(q(:,k), g_rel_k);
 
         % Compute Inputs
         if isFullyActuated
-            u(:,k) = -B_k \ res_k;
+            u(:,k) = -B_k \ res_k / h;
         else
             [u(:,k), solInfo_k] = elara.internal.dynamics.solveSystemInputs( ...
-                system, res_k, q(:,k), lbu, ubu);
+                system, res_k/h, q(:,k), lbu, ubu);
 
-            solInfo.resNorm(k)  = solInfo_k.resNorm;
+            solInfo.resNorm(k) = solInfo_k.resNorm;
             solInfo.rank_B(k) = rank(B_k);
             solInfo.cond_B(k) = cond(B_k);
         end
     end
 
     %% Final step
+    f_frame_N_b_ext = simPars.externalWrench_b.getCurrentWrench(system.nFrames, tout(end));
+    f_frame_N_s_ext = simPars.externalWrench_s.getCurrentWrench(system.nFrames, tout(end));
+
     res_N1 = elara.dynamics.num.DELResidualFinalStep( ...
-        system, h, simPars, q(:,nSteps), q(:,nSteps+1), uZero, qd(:,nSteps+1), a);
+        system, h, simPars.g, q(:,nSteps), q(:,nSteps+1), uZero, qd(:,nSteps+1), a, ...
+        f_frame_N_b_ext, f_frame_N_s_ext);
 
     g_rel_k1 = system.computeJointTransformations(q(:,nSteps+1));
-    B_k1 = system.computeInputMatrix(q(:,nSteps+1), g_rel_k1);
+    B_k1 = system.computeInputMatrixFast(q(:,nSteps+1), g_rel_k1);
 
     % Compute Inputs
     if isFullyActuated
-        u(:,nSteps+1) = -(a*B_k1) \ res_N1;
+        u(:,nSteps+1) = -(a*B_k1) \ res_N1 / h;
     else
         [u(:,nSteps+1), solInfo_k] = elara.internal.dynamics.solveSystemInputs( ...
-            system, res_N1/a, q(:,nSteps+1), lbu, ubu);
-        solInfo.resNorm(nSteps+1)  = solInfo_k.resNorm;
+            system, res_N1/a/h, q(:,nSteps+1), lbu, ubu);
+        solInfo.resNorm(nSteps+1) = solInfo_k.resNorm;
         solInfo.rank_B(nSteps+1) = rank(B_k1);
         solInfo.cond_B(nSteps+1) = cond(B_k1);
     end

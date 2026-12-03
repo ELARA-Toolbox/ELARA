@@ -25,7 +25,7 @@ $$
 \end{aligned}
 $$
 
-where $z$ collects all optimization variables, $\ell$ and $\Phi$ are the running and final costs, and $w$ denotes the numerical quadrature weights that define the costs. The constraints contain the discretized dynamics, boundaries, and bounds.
+where $z$ collects all optimization variables, $\ell$ and $\Phi$ are the running and final costs, and $w$ denotes the user-selected cost weights. The discretization determines the numerical quadrature weights used to integrate the running costs. The constraints contain the discretized dynamics, boundaries, and bounds.
 
 The variational discretization uses only configurations $q_k$ as state variables and imposes discrete Euler-Lagrange equations. ODE discretizations instead use
 
@@ -148,6 +148,7 @@ problem.x_TCP_traj = ...
 ```
 
 `finiteDifferenceOrder`, either `2` or `4`, controls derivatives used in the cost when they are obtained from node values.
+NLP construction requires at least four time nodes for order `2` or six for order `4`; a shorter grid raises `elara:InsufficientSamples`. This requirement also applies when derivative costs are inactive, because their objective components are still constructed for evaluation.
 
 ## Parameterizing the Controls
 
@@ -173,7 +174,7 @@ uDecisionInit = (B \ uNodeGuess.').';
 
 When splines are enabled, `solve` expects an `nInputs`-by-`nInputSplinePoints` matrix of control points. It returns both the evaluated node trajectory `uSol` and the optimized control points `uDecision`. The discretization evaluates the spline at intermediate dynamics stages as required.
 
-Spline input bounds are enforced at the OCP nodes, not continuously between them. When limits are strict, the reconstructed input should therefore be checked for overshoot.
+Spline input bounds are enforced at the OCP nodes, except with implicit midpoint, which checks the midpoints and final node and can miss violations at other nodes. Bounds are not enforced continuously; when limits are strict, check the reconstructed input at the nodes and between them for overshoot.
 
 ## Choosing a Discretization and NLP Solver
 
@@ -200,6 +201,16 @@ problem = problem.initSolver( ...
 
 `solver` is the name of an NLP solver plugin available in the installed CasADi build. `nlpOptions` is passed directly to that plugin, so the available options depend on the selected solver. `showDebugPlots` displays the constraint-Jacobian sparsity pattern. `useCasadiStepFunctions` can reduce repeated graph construction for the variational dynamics; the best choice depends on the problem.
 
+For ODE discretizations, the `ODELinearSolver` name-value option selects the CasADi linear solver used to solve the mass-matrix system. It defaults to `"symbolicqr"` to support SX graph expansion, which is enabled by default. Other solvers may require `nlpOptions.expand = false`, for example:
+
+```matlab
+problem.discretization = elara.ocp.DiscretizationRK("RK4");
+problem.nlpOptions.expand = false;
+problem = problem.initSolver("ODELinearSolver", "qr");
+```
+
+The selected linear solver must be available in the installed CasADi build. `ODELinearSolver` is ignored for variational/DEL discretizations and is separate from the NLP solver's own linear-solver options.
+
 Ipopt is used by default. Other CasADi-supported solvers, such as `sqpmethod`, may be selected when available. After changing `solver` or `nlpOptions`, the NLP must be rebuilt with `problem = problem.initSolver`. Its graph and solver memory can be released beforehand with `problem = problem.clearSolver`.
 
 ## Constructing Initial Guesses and Solving
@@ -223,6 +234,33 @@ For difficult point-to-point problems, `elara.ocp.computeInitialGuessInvDyn` con
 ```
 
 The helper can target `qF`, a final TCP position, or configured TCP waypoints. Its optional higher-resolution trajectory generation and forward-simulation settings are illustrated in the examples and described in the source comments.
+Trajectories are evaluated on the requested grid, so pre- and post-actuation durations need not align with its nodes. A custom inverse-dynamics step `h` must divide the discretized OCP horizon.
+
+The forward-simulation options `doForwardSim` and `useForwardSim` both default to `false` and replace `doIDForwardSim`:
+
+| `doForwardSim` | `useForwardSim` | Forward simulation | Returned coordinate and velocity guess |
+|---|---|---|---|
+| `false` | `false` | Skipped | Generated reference |
+| `true` | `false` | Performed | Generated reference |
+| `false` or `true` | `true` | Performed | Simulated trajectory |
+
+The helper always returns an `elara.Simulation` object on successful calls. Without a forward simulation, its results are populated with `SimulationResults.fromStateTrajectory` on the inverse-dynamics grid; `simulationStatus` remains `0` (not simulated), and solver diagnostics are empty. When a simulation runs, the object retains its simulation results even if the reference is used as the guess. Both simulated modes use second-order dissipation, matching DEL inverse dynamics. Controls always come from inverse dynamics, and returned guesses use the OCP grid.
+
+A failed simulation (status `0`) issues `elara:IntegrationFailed`; if `useForwardSim` is `true`, it also raises `elara:InitialGuessForwardSimulationFailed` instead of returning a partial guess. Status `1` is success. Status `2` issues `elara:InitialGuessForwardSimulationRelaxedTolerance` in either simulated mode. For a simulated velocity guess, the undefined final VI velocity is filled with the last interval's velocity before interpolation; the raw simulation results retain their final `NaN`.
+
+The static configuration search has its own objective weights, independent of the trajectory's running and final costs. Set `staticCostWeights` to a three-element vector ordered as `[controls; coordinates; TCP position error]`. The default is `[1; 1e5; 1e8]`. For example:
+
+```matlab
+[qInit, qDotInit, uNodeInit] = elara.ocp.computeInitialGuessInvDyn( ...
+    problem, "staticCostWeights", [1e-6; 1e-3; 1e2], ...
+    "invDynMethod", "ODE", "createDebugPlots", false);
+```
+
+The same weights apply to each static TCP waypoint; they are unused when `qF` is supplied. During initial-guess generation, the static TCP objective is enabled when either `problem.finalCostActive(3)` or `problem.runningCostActive(5)` is true.
+
+To solve a static problem directly, use `elara.ocp.computeStaticEquilibriumTCPPos(problem, "costWeights", weights)`. The TCP objective is enabled by default, independently of the OCP cost activation flags. Pass `"useTCPObjective", false` to omit the TCP objective; a configured final TCP position constraint remains enforced. These problems can have multiple local minima, so reducing a regularization weight alone does not guarantee a better initial configuration.
+
+Static-equilibrium solves enforce workspace constraints at all system frames and, when a TCP is defined, at its offset position as well. The clearance from workspace boundaries and obstacles defaults to `0.02` m. Set `"safetyMargin", margin` in `computeStaticEquilibriumTCPPos`, or `"staticSafetyMargin", margin` in `computeInitialGuessInvDyn`, to change it; the margin must be finite and nonnegative. The latter option applies to each static waypoint solve and is unused when `qF` is supplied. It does not impose clearance along the interpolated initial-guess trajectory. When no TCP is defined, both helpers use the final system frame for TCP targets and issue `elara:MissingTCPFrame`, as do `initSolver` and `elara.ocp.plot.TCPTrajectory`.
 
 The returned node input can be converted to the active control parameterization as follows:
 
@@ -306,7 +344,7 @@ sim.drawSnapshots;
 sim.animateSimResults;
 ```
 
-For a variational solution, the first output of `solve` is already `qSol`. When the velocity argument is omitted, it is estimated by `fromStateTrajectory` using finite differences.
+For a variational solution, the first output of `solve` is already `qSol`. When the velocity argument is omitted, it is estimated by `fromStateTrajectory` using finite differences, which require uniformly spaced sample times within the tolerance described under [Visualizing Systems and Results](visualization.md#plotting-optimal-control-data). Supply velocities explicitly for nonuniform trajectories.
 
 > **Note regarding model consistency:** `problem.links`, `problem.systemNum`, and `problem.systemSym` are assembled as separate values and are not synchronized after construction. The `Problem` must therefore be reconstructed after changing link or system parameters.
 

@@ -51,16 +51,21 @@ function [T,U,V,H] = computeEnergies(system, simPars, simRes, isVarInt, useFinit
         if isVarInt && ~useFiniteDifferences
             % Variational integrators: Compute kinetic energy at
             % time nodes based on discrete momenta
+            f_frame_b_ext = simPars.externalWrench_b.getCurrentWrench(system.nFrames, simRes.tout(iStep));
+            f_frame_s_ext = simPars.externalWrench_s.getCurrentWrench(system.nFrames, simRes.tout(iStep));
+
             if iStep < nSteps
                 % Steps 1, ..., N-1: Left momentum
                 q_k1 = simRes.q(:,iStep+1);
-                p_k = elara.dynamics.num.leftGeneralizedMomentum(system, h, simPars, ...
-                    q_k, q_k1, g_k, simRes.eta(:,:,iStep), u(:,iStep), a);
+                p_k = elara.dynamics.num.leftGeneralizedMomentum(system, h, simPars.g, ...
+                    q_k, q_k1, g_k, simRes.eta(:,:,iStep), u(:,iStep), a, ...
+                    f_frame_b_ext, f_frame_s_ext);
             else
                 % Last step: Right momentum
                 q_k0 = simRes.q(:,iStep-1);
-                p_k = elara.dynamics.num.rightGeneralizedMomentum(system, h, simPars, ...
-                    q_k0, q_k, g_k, simRes.eta(:,:,iStep-1), u(:,iStep), a);
+                p_k = elara.dynamics.num.rightGeneralizedMomentum(system, h, simPars.g, ...
+                    q_k0, q_k, g_k, simRes.eta(:,:,iStep-1), u(:,iStep), a, ...
+                    f_frame_b_ext, f_frame_s_ext);
             end
             T(iStep) = 1/2 * p_k.' / system.computeMassMatrix(q_k) * p_k;
         else

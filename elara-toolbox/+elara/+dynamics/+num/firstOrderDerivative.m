@@ -1,5 +1,7 @@
 function f_fo = firstOrderDerivative(t, x, system, simPars) %#codegen
     %% Compute the Right-Hand Side of the EOMs in first-order form (with inverted Mass Matrix)
+    % Input dimensions must match the system. The ODE integrators validate
+    % them once before integration; direct callers must ensure compatibility.
     arguments (Input)
         % Integration time (from ode solver)
         t           (1,1) double
@@ -38,16 +40,14 @@ function f_fo = firstOrderDerivative(t, x, system, simPars) %#codegen
 
     %% Prepare system inputs
     % Constant inputs
-    if ~isempty(simPars.uConst) && size(simPars.uConst,1) == system.nInputs
+    if ~isempty(simPars.uConst)
         u_k = simPars.uConst;
     else
         u_k = zeros(system.nInputs, 1);
     end
 
     % Time-varying inputs
-    if (~isempty(simPars.uSampleValues) && size(simPars.uSampleValues,1) == system.nInputs ) && ...
-            ~isempty(simPars.uSampleTimes) && ...
-            size(simPars.uSampleValues,2) == size(simPars.uSampleTimes,1)
+    if ~isempty(simPars.uSampleValues) && ~isempty(simPars.uSampleTimes)
         u_k = u_k + interp1(simPars.uSampleTimes, simPars.uSampleValues.', t, 'linear', 0).';
     end
 
@@ -56,7 +56,7 @@ function f_fo = firstOrderDerivative(t, x, system, simPars) %#codegen
     % Generalized forces (stress, dissipation and system inputs)
     f_gen = system.cSys .* (q - system.qRef) ...
         + system.dSys .* q_dot ...
-        - system.computeInputMatrix(q, g_rel) * u_k;
+        - system.computeInputMatrixFast(q, g_rel) * u_k;
 
     % External frame forces from the environment
     f_frame_b = simPars.externalWrench_b.getCurrentWrench(system.nFrames, t);
@@ -64,7 +64,7 @@ function f_fo = firstOrderDerivative(t, x, system, simPars) %#codegen
 
     % Get gravity and external spatial forces transformed to the body-fixed
     % frames
-    f_frame_b = -f_frame_b + elara.dynamics.num.bodyFixedFrameForces(g, f_frame_s, system, simPars);
+    f_frame_b = -f_frame_b + elara.dynamics.num.bodyFixedFrameForces(g, f_frame_s, system, simPars.g);
 
     % Compute sum of generalized forces
     for iFrm = 1:system.nFrames

@@ -39,7 +39,8 @@ classdef SystemNum < elara.abstract.System
                 % Joint angles with dimensions (nJoints, 1)
                 theta     (:,1) double
             end
-            assert(size(theta,1) == system.nJoints, "Joint angle vector has incorrect length.");
+            assert(size(theta,1) == system.nJoints, ...
+                'elara:InvalidJointAngleDimensions', "Joint angle vector has incorrect length.");
 
             % Get indices of frames with screw joints
             thetaIndices = system.frames.qIndices(1,system.frames.jointType == 1);
@@ -73,6 +74,7 @@ classdef SystemNum < elara.abstract.System
 
             nSegments = numel(linkFrames);
             assert(size(xi,2) == nSegments, ...
+                'elara:InvalidLinkDeformationDimensions', ...
                 "The deformation matrix xi must have one column per beam segment.")
 
             % Get indices in q belonging to the flexible link
@@ -172,7 +174,7 @@ classdef SystemNum < elara.abstract.System
                         xi = system.frames.Ba(iFrm) * qi + system.frames.xiC(:,iFrm);
                         g_rel(:,:,iFrm) = elara.SE3.cay(xi*system.frames.l(iFrm));
                     otherwise
-                        error("Invalid joint type specified.");
+                        error('elara:InvalidJointType', "Invalid joint type specified.");
                 end
             end
         end
@@ -525,7 +527,7 @@ classdef SystemNum < elara.abstract.System
             M = computeMassMatrixFast(system, J);
         end
 
-        function eta_k = computeDiscreteAbsoluteVelocities(system, g_rel_k, g_rel_k1, h)
+        function eta_k = computeDiscreteAbsoluteVelocitiesFast(system, g_rel_k, g_rel_k1, h)
             %% Compute discrete absolute velocities in the interval (k,k+1)
             % i.e., compute absolute body-fixed velocities eta in se(3)
             % (vector form) from given relative transformations at time
@@ -563,14 +565,33 @@ classdef SystemNum < elara.abstract.System
             end
         end
 
-        function B = computeInputMatrix(system, q, g_rel)
+        function [eta_k, g_rel_k, g_rel_k1] = computeDiscreteAbsoluteVelocities(system, q_k, q_k1, h)
+            %% Compute discrete absolute velocities in the interval (k,k+1)
+            arguments
+                system      (1,1) elara.SystemNum
+
+                % System coordinates at time step k  (nDoF, 1)
+                q_k         (:,1) double
+
+                % System coordinates at time step k+1 (nDoF, 1)
+                q_k1        (:,1) double
+
+                % Time step
+                h           (1,1) double
+            end
+            g_rel_k  = system.computeJointTransformations(q_k);
+            g_rel_k1 = system.computeJointTransformations(q_k1);
+            eta_k = system.computeDiscreteAbsoluteVelocitiesFast(g_rel_k,g_rel_k1,h);
+        end
+
+        function B = computeInputMatrixFast(system, q, g_rel)
             %% Compute the system generalized-force input matrix
             % Currently supports actuated screw joints (for physical
             % joints) and continuously and discretely routed tendon
             % actuation.
             % Assigns ones for the inputs that correspond to actuated
-            % (physical) joints and calls the tendon input matrix functions 
-            % for flexible link depending on the tendon routing type 
+            % (physical) joints and calls the tendon input matrix functions
+            % for flexible link depending on the tendon routing type
             % (continuous or discrete).
             arguments
                 system  (1,1) elara.SystemNum
@@ -622,6 +643,18 @@ classdef SystemNum < elara.abstract.System
                 end
             end
         end
+
+        function [B, g_rel] = computeInputMatrix(system, q)
+            %% Compute the system generalized-force input matrix
+            arguments
+                system  (1,1) elara.SystemNum
+
+                % System coordinates (nDoF, 1)
+                q       (:,1) double
+            end
+            g_rel = system.computeJointTransformations(q);
+            B = system.computeInputMatrixFast(q, g_rel);
+        end
     end
 
     methods (Hidden)
@@ -668,14 +701,18 @@ classdef SystemNum < elara.abstract.System
                     xi_c = elara.SE3.cayInv( ...
                         g_cm_i1 \ g_rel(:,:,iFrame) * g_cm_i2) / l;
 
+                    % Express the tangent in endpoint backbone frames
+                    vB_i1 = g_cm_i1(1:3,1:3) * xi_c(4:6);
+                    vB_i2 = g_cm_i2(1:3,1:3) * xi_c(4:6);
+
                     % Compute matrix entry
                     b_i = system.frames.Ba(iFrame).' * [
-                        1/2 * elara.SO3.skew( ...
-                        g_cm_i1(1:3,4) + g_cm_i2(1:3,4)) * xi_c(4:6);
-                        xi_c(4:6)
+                        elara.SO3.skew(g_cm_i1(1:3,4)) * vB_i1 ...
+                        + elara.SO3.skew(g_cm_i2(1:3,4)) * vB_i2;
+                        vB_i1 + vB_i2
                         ];
                     BLink(nPreviousDofs + (1:nFrameDofs),iTendon) = ...
-                        -l / norm(xi_c(4:6)) * b_i;
+                        -l / (2 * norm(xi_c(4:6))) * b_i;
                 end
 
                 nPreviousDofs = nPreviousDofs + nFrameDofs;

@@ -1,4 +1,4 @@
-function [c, lb_c, ub_c, g, c_dyn, c_WS] = constraintFunODE(OCP, x, u)
+function [c, lb_c, ub_c, g, c_dyn, c_WS] = constraintFunODE(OCP, x, u, opts)
     %% Evaluate the constraint function for an ODE discretization
     % i.e., the function c(x,u) containing the dynamics equality constraints
     % and workspace inequalities at the state nodes.
@@ -13,6 +13,9 @@ function [c, lb_c, ub_c, g, c_dyn, c_WS] = constraintFunODE(OCP, x, u)
         % with spline controls, at the intermediate stages. Each cell
         % contains an nInputs-by-1 vector.
         u       (:,:) cell
+
+        % CasADi linear solver for the ODE mass matrix.
+        opts.ODELinearSolver (1,1) string {mustBeNonzeroLengthText} = "symbolicqr";
     end
 
     %%
@@ -38,14 +41,16 @@ function [c, lb_c, ub_c, g, c_dyn, c_WS] = constraintFunODE(OCP, x, u)
     % Define the CasADi right-hand-side function
     xSym = casadi.MX.sym('x', 2*system.nDoF, 1);
     uSym = casadi.MX.sym('u', system.nInputs, 1);
-    Fsym = elara.dynamics.sym.firstOrderDerivative(0, xSym, uSym, system, simPars);
+    Fsym = elara.dynamics.sym.firstOrderDerivative(xSym, uSym, system, simPars.g, ...
+        "ODELinearSolver", opts.ODELinearSolver);
     FFun = casadi.Function('FFun', {xSym, uSym}, {Fsym});
 
     x_kSym  = casadi.MX.sym('x_k', 2*system.nDoF, 1);
     x_k1Sym = casadi.MX.sym('x_k1', 2*system.nDoF, 1);
 
     if OCP.useSplineInputs
-        assert(size(u,2) == OCP.nSteps+1);
+        assert(size(u,2) == OCP.nSteps+1, 'elara:InvalidInputSampleCount', ...
+            'The control array must contain one column per OCP time node.');
         u_kStageSym = casadi.MX.sym('u_kStage', system.nInputs, size(u,1));
         eq_int = OCP.discretization.getIntegrationStepConstraintSpline(FFun, x_kSym, x_k1Sym, u_kStageSym, h);
         FStep = casadi.Function('FStep', {x_kSym, x_k1Sym, u_kStageSym}, {eq_int});
