@@ -9,10 +9,10 @@ repoFolder = fileparts(toolboxFolder);
 
 opts = matlab.addons.toolbox.ToolboxOptions(toolboxFolder, identifier);
 
-opts.ToolboxVersion = "0.5.0";
+opts.ToolboxVersion = "0.5.1";
 opts.ToolboxName = "ELARA Robot Simulation and Control Toolbox";
 opts.ToolboxImageFile = fullfile(repoFolder, ...
-    "doc", ".assets/elara_logo.png");
+    "doc", ".assets/elara_logo_43.png");
 opts.ToolboxGettingStartedGuide = fullfile( toolboxFolder, ...
     "doc", "GettingStarted.mlx");
 
