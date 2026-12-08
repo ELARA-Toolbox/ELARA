@@ -7,6 +7,7 @@
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![MATLAB Version](https://img.shields.io/badge/MATLAB-R2025b%2B-blue)
 ![GitHub Repo stars](https://img.shields.io/github/stars/ELARA-Toolbox/ELARA?style=social)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24786930.svg)](https://doi.org/10.5281/zenodo.24786930)
 
 # ELARA Simulation and Optimal Control Toolbox
 
@@ -145,6 +146,9 @@ Research making use of the ELARA toolbox may cite the following papers:
 > Herrmann, M., & Kotyczka, P. (2024). Relative-kinematic formulation of geometrically exact beam dynamics based on Lie group variational integrators. Computer Methods in Applied Mechanics and Engineering, 432, 117367. https://doi.org/10.1016/j.cma.2024.117367
 
 > Herrmann, M., Pfeiffer, L., & Kotyczka, P. (2026). Discrete Geometric Modeling and Extended State Estimation of Continuum Robots. IFAC World Congress.
+
+The complete toolbox is also archived on Zenodo and can be cited with the DOI [10.5281/zenodo.22111165](https://doi.org/10.5281/zenodo.22111165).
+This also makes it possible to reference specific toolbox versions.
 
 ## License
 
