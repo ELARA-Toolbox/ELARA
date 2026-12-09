@@ -7,7 +7,7 @@
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![MATLAB Version](https://img.shields.io/badge/MATLAB-R2025b%2B-blue)
 ![GitHub Repo stars](https://img.shields.io/github/stars/ELARA-Toolbox/ELARA?style=social)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24786930.svg)](https://doi.org/10.5281/zenodo.24786930)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22111165.svg)](https://doi.org/10.5281/zenodo.22111165)
 
 # ELARA Simulation and Optimal Control Toolbox
 
